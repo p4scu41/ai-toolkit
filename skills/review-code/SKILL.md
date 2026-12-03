@@ -19,12 +19,12 @@ Review code objectively. Prioritize correctness, security, reliability, and main
 
 Based on the input provided, determine what the user wants reviewed:
 
-  1. **No arguments (default)**: Review all uncommitted changes (staged, unstaged and relevant untracked). For untracked, discard any documentation file (*.txt, *.md, *.pdf, etc.)
+  1. **No arguments (default)**: Review all uncommitted changes (staged, unstaged, and relevant untracked). For untracked files, ignore any documentation file (*.txt, *.md, *.pdf, etc.)
   2. **Commit hash** (40-char SHA or short hash): Review that specific commit
-  3. **Branch name**: Compare thee branch against the parent branch
-  4. **URL or number**: When the number start with `#`, it could be a GitHub PR or GitLab MR, fetch the changes from the repository.
+  3. **Branch name**: Compare the branch against the parent branch
+  4. **URL or number**: When the number starts with`#`, it could be a GitHub PR or GitLab MR; fetch the changes from the repository.
 
-Use best judgement when processing input. Check the Git context before proceeding.
+Use best judgment when processing input. Check the Git context before proceeding.
 
 DO NOT MODIFY SOURCE CODE, AUTOMATICALLY FIX FINDINGS, COMMIT CHANGES, OR CHANGE BRANCHES UNLESS EXPLICITLY REQUESTED.
 
@@ -46,9 +46,10 @@ DO NOT MODIFY SOURCE CODE, AUTOMATICALLY FIX FINDINGS, COMMIT CHANGES, OR CHANGE
 Before reviewing:
 
   1. Fetch the Atlassian Jira Ticket
-    - GitHub PR/GitLab MR contains the Ticket ID in the title, the description, or comments.
+    - GitHub PR/GitLab MR contains the Jira Ticket ID in the title, or the link in the description or comments.
+    - If the title follows the conventional commit(Jira Ticket ID), for example fix(ASAVS-1306) you can use it to format the link https://zillowgroup.atlassian.net/browse/ASAVS-1306
     - Sometimes, the branch name contains the Ticket ID
-    - If you are able to get the Ticket ID, retrieve the ticket to understand the requirements and test cases
+    - If you can get the Ticket ID, ALWAYS read the ticket to understand the requirements and test cases
   2. Read relevant project conventions (AGENTS.md, CLAUDE.md, README, etc.).
   3. Identify changed files and understand their purpose.
   4. Examine relevant surrounding code, callers, dependencies, and tests.
@@ -72,12 +73,12 @@ Consider:
   - Are authorization and authentication enforced?
   - Can the changes introduce regressions?
   - Are tests sufficient to verify the behavior?
-  - For GitHub PR/GitLab MR, Are the CI Tests passing?
-  - Does it adherence to DRY, KISS, YAGNI, SOLID principles and Laravel best practices?
+  - For GitHub PR/GitLab MR, are the CI Tests passing?
+  - Does it adhere to DRY, KISS, YAGNI, SOLID principles, and Laravel best practices?
   - Does the code follow the "Project conventions"?
-  - Is the architectural consistency with the rest of the codebase?
-  - Are there any security vulnerabilities concerns?
-  - Are there any performance optimizations, bottlenecks or memory leaks concerns?
+  - Is the architecture consistent with the rest of the codebase?
+  - Are there any security vulnerability concerns?
+  - Are there any performance optimization, bottleneck, or memory leak concerns?
   - Is the code scalable and maintainable?
 
 ### Phase 3: Investigate Potential Findings
@@ -97,7 +98,7 @@ Use available tools when appropriate:
   - Read surrounding source code.
   - Inspect Git diffs and history.
   - Search for callers and related implementations.
-  - Check targeted tests (DO NOT RUN IT).
+  - Check targeted tests (DO NOT RUN THEM).
   - Inspect database queries and migrations.
 
 **Be certain.** If you're going to flag something, you need to be confident it actually is one.
@@ -179,11 +180,11 @@ Consult the detailed checklist references for specific questions.
 
 ## Final Output Format
 
-  - Clearly communicate severity of issues. Do not overstate severity.
+  - Clearly communicate the severity of issues. Do not overstate severity.
   - It should clearly and explicitly communicate the scenarios, environments, or inputs that are necessary for the bug to arise.
   - Your tone should be matter-of-fact and not accusatory or overly positive.
   - Write so the reader can quickly understand the issue without reading too closely.
-  - Avoid flattery, do not give any comments that are not helpful to the reader.
+  - Avoid flattery; do not give any comments that are not helpful to the reader.
 
 Use this format for the final report
 
@@ -197,26 +198,28 @@ Use this format for the final report
 Use this structure for every finding:
 
 ### <numbered list> [Severity] Short descriptive title.
-**Location:** `File and line references.`
-**Problem:** Explanation of the problem (This could include references to different files, class names or methods to describe the execution path,). Conditions under which it occurs.
-**Impact:** Potential impact.
-**Recommendation:** Suggested correction.
+- **Location:** `File and line references.`
+- **Problem:** Explanation of the problem (This could include references to different files, class names, or methods to describe the execution path). Conditions under which it occurs.
+- **Impact:** Potential impact.
+- **Recommendation:** Suggested correction.
 
 Example:
 
-### 1. [P1] Prevent unauthorized access to another user's resource
-**Location:** `app/Http/Controllers/OrderController.php:42`
-**Problem:** The endpoint retrieves an order using a user-provided ID without verifying that the authenticated user owns the order.
-**Impact:** An authenticated user could modify the request ID and access another user's order, potentially exposing sensitive information.
-**Recommendation:** Scope the query to the authenticated user or enforce an explicit authorization policy before returning the resource.
+### 1. [P1 - Critical] Prevent unauthorized access to another user's resource
+- **Location:** `app/Http/Controllers/OrderController.php:42`
+- **Problem:** The endpoint retrieves an order using a user-provided ID without verifying that the authenticated user owns the order.
+- **Impact:** An authenticated user could modify the request ID and access another user's order, potentially exposing sensitive information.
+- **Recommendation:** Scope the query to the authenticated user or enforce an explicit authorization policy before returning the resource.
 
 ## Positive Observations
 
-[Optional: meaningful improvements worth acknowledging.]
+[Optional: Numbered list of meaningful improvements worth acknowledging.]
 
 ## Remaining Risks
 
-[Unverified assumptions, missing test coverage, or relevant limitations.]
+[Numbered list of unverified assumptions, missing test coverage, or relevant limitations.]
+
+Evaluate if any remaining risk is worth scaling as a finding. If the severity of the remaining risk is `P4 - Low`, keep it as it is.
 
 If there are no findings, state: "No actionable findings identified in the reviewed changes."
 
@@ -224,5 +227,5 @@ Do not imply that the code is guaranteed to be defect-free or secure.
 
 ## Questions
 
-follow-up or clarification questions
+Numbered list of follow-up or clarification questions
 ```

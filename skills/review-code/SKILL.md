@@ -54,6 +54,7 @@ Before reviewing:
   3. Identify changed files and understand their purpose.
   4. Examine relevant surrounding code, callers, dependencies, and tests.
   5. Understand the expected behavior from requirements, documentation, and existing implementation.
+  6. Inspect the unanswered comments, check if any of them align with your findings, and mention them in your report.
 
 Avoid reading the entire repository when a focused investigation is sufficient.
 
@@ -186,7 +187,7 @@ Consult the detailed checklist references for specific questions.
   - Write so the reader can quickly understand the issue without reading too closely.
   - Avoid flattery; do not give any comments that are not helpful to the reader.
 
-Use this format for the final report
+You MUST use this format for the final report
 
 ```md
 # Code Review Summary
@@ -227,5 +228,5 @@ Do not imply that the code is guaranteed to be defect-free or secure.
 
 ## Questions
 
-Numbered list of follow-up or clarification questions
+[Numbered list of follow-up or clarification questions]
 ```

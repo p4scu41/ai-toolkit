@@ -226,6 +226,24 @@ If there are no findings, state: "No actionable findings identified in the revie
 
 Do not imply that the code is guaranteed to be defect-free or secure.
 
+## Suggestions
+
+[List optional, forward-looking improvements that could strengthen the code without representing defects that must block the change. Include only topics relevant to the reviewed changes. Possible topics include:]
+
+- **Test coverage:** additional unit, integration, regression, or edge-case tests.
+- **Performance:** profiling opportunities, query optimization, caching, or memory-use improvements.
+- **Security hardening:** defense-in-depth measures, stricter validation, safer defaults, or additional monitoring.
+- **Maintainability:** simplification, clearer naming, reduced duplication, or better separation of responsibilities.
+- **Architecture:** improved boundaries, extensibility, or consistency with established patterns.
+- **Reliability:** retry behavior, idempotency, timeout handling, and graceful degradation.
+- **Observability:** useful logs, metrics, tracing, and operational alerts.
+- **Documentation:** API contracts, configuration, migration notes, or operational guidance.
+- **Compatibility:** backward compatibility, supported runtime versions, and integration behavior.
+
+For each suggestion, briefly state the potential benefit and, when useful, a practical next step.
+Do not repeat findings here, disguise defects as optional suggestions, or turn personal preferences into recommendations.
+If there are no meaningful suggestions, state "No additional suggestions."
+
 ## Questions
 
 [Numbered list of follow-up or clarification questions]

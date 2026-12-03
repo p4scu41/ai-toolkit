@@ -55,6 +55,9 @@ Before reviewing:
   4. Examine relevant surrounding code, callers, dependencies, and tests.
   5. Understand the expected behavior from requirements, documentation, and existing implementation.
   6. Inspect the unanswered comments, check if any of them align with your findings, and mention them in your report.
+  7. For a GitHub PR or GitLab MR, run the CI status check on the reviewed head SHA (`gh pr checks`, `glab ci status`) before you assess the change. Name each failing job and trace its cause, or list it under Questions.
+  8. When the request or the brief lists earlier findings, first check whether each one is fixed. Then review the change again without that list, so it does not limit what you look for.
+  9. For a package or library change, identify its main consumer and read its real configuration, such as the models, maps, and schema. Phase 2 applies the change to those concrete tables, columns, and foreign keys.
 
 Avoid reading the entire repository when a focused investigation is sufficient.
 
@@ -74,13 +77,26 @@ Consider:
   - Are authorization and authentication enforced?
   - Can the changes introduce regressions?
   - Are tests sufficient to verify the behavior?
-  - For GitHub PR/GitLab MR, are the CI Tests passing?
+  - For GitHub PR/GitLab MR, are the CI Tests passing on the reviewed head?
   - Does it adhere to DRY, KISS, YAGNI, SOLID principles, and Laravel best practices?
   - Does the code follow the "Project conventions"?
   - Is the architecture consistent with the rest of the codebase?
   - Are there any security vulnerability concerns?
   - Are there any performance optimization, bottleneck, or memory leak concerns?
   - Is the code scalable and maintainable?
+  - For a package or library change, how does it behave against the main consumer's real configuration?
+
+**Check stated invariants.** Treat every claim in the description, design records, ADRs, code comments, and earlier reviews as unchecked. For each invariant they state, such as "only", "never", "every", or "the one exception", find every code path that could break it and check each one. A documented exception list is complete only once you have checked every path.
+
+**Trace locks in full.** For locking, transaction, or ordering changes, list every statement that runs while the guard is held or after it, with the locks each one takes. Include implicit locks:
+
+  - Adding or dropping a foreign key locks the table it references.
+  - A cascade writes the tables that reference the row.
+  - Triggers, rules, and event triggers run.
+  - DDL on a view locks the view.
+  - `LOCK` recurses into partitions and child tables.
+
+Compare that list against the declared lock set and its modes.
 
 ### Phase 3: Investigate Potential Findings
 
@@ -193,6 +209,8 @@ You MUST use this format for the final report
 # Code Review Summary
 
 **Overall assessment:** [Approved / Approve with nits / Request changes]
+
+**CI:** [passed / failed / pending], pipeline <link>, head <sha>
 
 ## Findings
 

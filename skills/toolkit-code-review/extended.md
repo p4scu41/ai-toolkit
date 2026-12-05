@@ -1,12 +1,40 @@
 ---
-name: code-review
+name: toolkit-code-review-extended
 description: >
   Perform thorough, Senior Principal Laravel Engineer level code reviews in the implementation.
   Identify correctness bugs, security vulnerabilities, performance problems,
   data-integrity risks, architectural issues, and missing tests, providing actionable feedback.
   Use when reviewing pull requests, merge requests, git diffs, staged changes, commits,
   or implementation changes before merging or deploying.
-disable-model-invocation: true
+when_to_use: >
+  Invoke when the user asks for a code review, PR/MR review, diff audit, or pre-merge check.
+  Skip during active feature implementation, bug fixing, or general code explanation.
+argument-hint: "[branch-name | PR/MR-number | PR/MR-link | commit-range]"
+allowed-tools:
+  - Read
+  - Grep
+  - Glob
+  - Bash(git diff *)
+  - Bash(git log *)
+  - Bash(git status *)
+  - Bash(git show *)
+  - Bash(git merge-base *)
+  - Bash(git branch *)
+  - Bash(git remote *)
+  - Bash(gh pr view *)
+  - Bash(gh pr diff *)
+  - Bash(gh pr checks *)
+  - Bash(glab mr view *)
+  - Bash(glab mr diff *)
+  - Bash(glab ci status *)
+  - Bash(glab ci view *)
+  - mcp__jira__*
+  - mcp__atlassian__*
+disallowed-tools:
+  - Edit
+  - Write
+  - MultiEdit
+  - NotebookEdit
 ---
 
 # Code Review
@@ -78,7 +106,7 @@ Consider:
   - Can the changes introduce regressions?
   - Are tests sufficient to verify the behavior?
   - For GitHub PR/GitLab MR, are the CI Tests passing on the reviewed head?
-  - Does it adhere to DRY, KISS, YAGNI, SOLID principles, and Laravel best practices?
+  - Does it adhere to Laravel best practices?
   - Does the code follow the "Project conventions"?
   - Is the architecture consistent with the rest of the codebase?
   - Are there any security vulnerability concerns?
@@ -166,6 +194,8 @@ If no issues are found, explicitly state that no actionable findings were identi
 
 ### Phase 6: Summarize Validation
 
+Generate the report.
+
 ## Review Dimensions
 
 Evaluate the changes across these dimensions:
@@ -181,19 +211,15 @@ Evaluate the changes across these dimensions:
   9. Testing and regression prevention.
   10. Observability and operational readiness.
 
-Consult the detailed checklist references for specific questions.
-
 ## Important Constraints
 
   - Do not report issues that existed before the changes unless the changes expose or materially worsen them.
-  - Do not report hypothetical vulnerabilities without a credible attack path.
   - Do not suggest refactoring unrelated code.
   - Do not request tests for every trivial implementation detail.
   - Do not treat missing documentation as a defect unless it creates a meaningful operational or maintenance risk.
   - Do not assume a feature is unsafe without checking its actual behavior and configuration.
   - Do not duplicate findings for the same underlying root cause.
   - Do not expose secrets or reproduce sensitive values in review output.
-  - Do not change code during a review unless explicitly asked.
 
 ## Final Output Format
 

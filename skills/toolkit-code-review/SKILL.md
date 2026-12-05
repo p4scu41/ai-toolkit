@@ -1,7 +1,35 @@
 ---
-name: code-review
+name: toolkit-code-review
 description: Review Laravel pull requests, merge requests, Git diffs, staged changes, commits, or implementations before merge or deployment. Report actionable correctness, security, performance, data-integrity, architecture, and test risks.
-disable-model-invocation: true
+when_to_use: >
+  Invoke when the user asks for a code review, PR/MR review, diff audit, or pre-merge check.
+  Skip during active feature implementation, bug fixing, or general code explanation.
+argument-hint: "[branch-name | PR/MR-number | PR/MR-link | commit-range]"
+allowed-tools:
+  - Read
+  - Grep
+  - Glob
+  - Bash(git diff *)
+  - Bash(git log *)
+  - Bash(git status *)
+  - Bash(git show *)
+  - Bash(git merge-base *)
+  - Bash(git branch *)
+  - Bash(git remote *)
+  - Bash(gh pr view *)
+  - Bash(gh pr diff *)
+  - Bash(gh pr checks *)
+  - Bash(glab mr view *)
+  - Bash(glab mr diff *)
+  - Bash(glab ci status *)
+  - Bash(glab ci view *)
+  - mcp__jira__*
+  - mcp__atlassian__*
+disallowed-tools:
+  - Edit
+  - Write
+  - MultiEdit
+  - NotebookEdit
 ---
 
 # Code Review
@@ -24,7 +52,7 @@ Check Git context and resolve the requested target:
 3. For PRs and MRs, check CI on the reviewed head SHA before assessing the change (`gh pr checks`, `glab ci status`). Name each failing job and trace its cause or list it under Questions.
 4. When given earlier findings, verify each fix first, then review the full change independently. Treat claims in descriptions, design records, ADRs, comments, and previous reviews as unverified. For each stated invariant or exception list, check every path that could contradict it.
 5. For package or library changes, identify the main consumer and read its real models, maps, and schema. Evaluate the change against its concrete tables, columns, and foreign keys.
-6. Review each component for requirements, logic, edge cases, invalid inputs, resilience, resource use, regressions, and test coverage. Check authentication, authorization, privacy, database design, query efficiency, transactions, concurrency, data integrity, API compatibility, scaling, memory use, observability, and operational readiness. Assess architecture and maintainability against project conventions, Laravel best practices, and DRY, KISS, YAGNI, and SOLID.
+6. Review each component for requirements, logic, edge cases, invalid inputs, resilience, resource use, regressions, and test coverage. Check authentication, authorization, privacy, database design, query efficiency, transactions, concurrency, data integrity, API compatibility, scaling, memory use, observability, and operational readiness. Assess architecture and maintainability against project conventions and Laravel best practices.
 7. For locking, transaction, or ordering changes, list every statement during and after the guard and the locks each takes. Include foreign-key changes on referenced tables, cascades on referencing tables, triggers and rules (including event triggers), view DDL, and recursive `LOCK` on partitions and child tables. Compare the list with the declared lock set and modes.
 8. Verify each candidate against exact lines, reachable execution paths, callers, dependencies, configuration, and safeguards. Use Git history, focused source searches, targeted test inspection, and query or migration review as needed. Inspect tests without running them. Identify realistic triggering conditions, impact, and the smallest reasonable fix.
 9. Report one substantiated finding per root cause. Include existing defects only when the change exposes or materially worsens them. Security findings require a credible attack path. Omit speculation, personal preferences, trivial style or test gaps, automated-tool noise, and unrelated refactors. Flag convention violations only when verified and meaningful. Consider whether a simpler exception is justified or excessive nesting hurts maintainability. Flag missing documentation only when it creates meaningful operational or maintenance risk.

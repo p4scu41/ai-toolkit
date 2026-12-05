@@ -1,5 +1,5 @@
 ---
-name: review-code
+name: code-review
 description: >
   Perform thorough, Senior Principal Laravel Engineer level code reviews in the implementation.
   Identify correctness bugs, security vulnerabilities, performance problems,

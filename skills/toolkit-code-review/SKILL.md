@@ -1,5 +1,5 @@
 ---
-name: review-code-lite
+name: code-review
 description: Review Laravel pull requests, merge requests, Git diffs, staged changes, commits, or implementations before merge or deployment. Report actionable correctness, security, performance, data-integrity, architecture, and test risks.
 disable-model-invocation: true
 ---

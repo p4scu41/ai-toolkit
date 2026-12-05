@@ -11,6 +11,7 @@ allowed-tools:
   - Glob
   - Bash(git diff *)
   - Bash(git log *)
+  - Bash(git blame *)
   - Bash(git status *)
   - Bash(git show *)
   - Bash(git merge-base *)

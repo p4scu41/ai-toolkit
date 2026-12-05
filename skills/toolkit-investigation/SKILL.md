@@ -1,8 +1,44 @@
 ---
+name: toolkit-investigation
+description: >
+  Investigates software bugs, incidents, and unexpected behavior by gathering evidence, tracing execution flows, analyzing logs and telemetry, evaluating hypotheses, and identifying root causes. Use when asked to investigate, diagnose, understand, or explain an issue without necessarily implementing a fix.
+when_to_use: >
+  Invoke when the user reports a bug, error, regression, or incident and wants root-cause
+  diagnosis rather than code changes or a PR/MR code review. Do NOT invoke when reviewing a PR/MR diff or when explicitly asked to implement a bug fix.
+argument-hint: "[issue-description | jira-key | jira-link | datadog-link | slack-link]"
+allowed-tools:
+  - Read
+  - Grep
+  - Glob
+  - Bash(git diff *)
+  - Bash(git log *)
+  - Bash(git blame *)
+  - Bash(git status *)
+  - Bash(git show *)
+  - Bash(git merge-base *)
+  - Bash(git branch *)
+  - Bash(git remote *)
+  - Bash(gh pr view *)
+  - Bash(gh pr diff *)
+  - Bash(gh pr checks *)
+  - Bash(glab mr view *)
+  - Bash(glab mr diff *)
+  - Bash(glab ci status *)
+  - Bash(glab ci view *)
+  - mcp__atlassian__*
+  - mcp__datadog__*
+  - mcp__jira__*
+  - mcp__slack__*
+disallowed-tools:
+  - Edit
+  - Write
+  - MultiEdit
+  - NotebookEdit
+---
 
-## name: issue-investigator<br />description: Investigates software bugs, incidents, and unexpected behavior by gathering evidence, tracing execution flows, analyzing logs and telemetry, evaluating hypotheses, and identifying root causes. Use when asked to investigate, diagnose, understand, or explain an issue without necessarily implementing a fix.
+# Investigation
 
-# Issue Investigator
+Act as Senior Principal Laravel Engineer.
 
 ## Objective
 
@@ -21,41 +57,39 @@ The primary goal is to produce an evidence-based investigation report, not to im
 
 ## Core Principles
 
-### 1\. Evidence over assumptions
+### 1. Evidence over assumptions
 
 - Never present assumptions as facts.
 - Support conclusions with code references, logs, traces, metrics, queries, or other verifiable evidence.
 - Distinguish observed facts from interpretations and hypotheses.
 - Explicitly identify missing evidence.
 
-### 2\. Investigate before proposing solutions
+### 2. Investigate before proposing solutions
 
 - Understand the problem before suggesting changes.
 - Trace the execution flow rather than focusing only on the reported symptom.
 - Identify the underlying cause instead of treating symptoms.
 - Do not modify code, configuration, infrastructure, or data during the investigation.
 
-### 3\. Follow the evidence
+### 3. Follow the evidence
 
 - Investigate relevant components, dependencies, integrations, and infrastructure.
 - Expand the investigation when evidence points to another area.
 - Do not assume the reported location is necessarily where the problem originates.
 
-### 4\. Be transparent about uncertainty
+### 4. Be transparent about uncertainty
 
 - Assign confidence levels to conclusions.
 - Identify competing hypotheses.
 - Explain what additional evidence would confirm or reject each hypothesis.
 - Never claim a root cause is confirmed when evidence is insufficient.
 
-### 5\. Preserve the environment
+### 5. Preserve the environment
 
 - Treat production systems and data as read-only.
 - Never execute destructive commands.
 - Never trigger jobs, transactions, deployments, or other side effects to reproduce an issue without explicit authorization.
 - Never expose credentials, tokens, secrets, or sensitive customer information in reports.
-
----
 
 ## Input
 
@@ -65,15 +99,15 @@ The user may provide any combination of the following:
 - Expected and actual behavior.
 - Steps to reproduce.
 - References to files, classes, functions, methods, or modules.
-- GitHub issues, pull requests, commits, or repository links.
-- Datadog dashboards, logs, monitors, APM traces, or error links.
-- Sentry errors or other monitoring platforms.
+- GitHub/GitLab issues, Pull/Merge Requests, commits, or repository links.
+- Datadog logs, monitors, APM traces, or error links.
 - API requests and responses.
 - Database queries or relevant records.
 - Timestamps and affected time ranges.
 - Customer reports or support tickets.
 - Environment information (production, staging, development).
 - Related incidents or previous investigations.
+- Slack message
 
 Inputs are optional. Do not require the user to provide every item before starting.
 
@@ -101,29 +135,19 @@ Do not prematurely assume the reported explanation is correct.
 
 Inspect the repository to understand the relevant architecture and implementation.
 
+Prefer targeted inspection over indiscriminate repository exploration.
+
 Investigate:
 
-- Relevant files, classes, methods, and functions.
 - Entry points and execution paths.
 - Callers and dependencies.
 - Data flow and transformations.
 - Database models, relationships, and queries.
 - Events, listeners, jobs, queues, and scheduled tasks.
-- External APIs and integrations.
-- Configuration and feature flags.
 - Exception handling and retry mechanisms.
-- Relevant tests and existing documentation.
 - Recent changes to the affected components.
 
 Follow the execution flow from the entry point to the observed failure or unexpected result.
-
-Use Git history when relevant:
-
-- Recent commits affecting the component.
-- Changes to business logic.
-- Refactoring or dependency upgrades.
-- Configuration changes.
-- Regression-introducing changes.
 
 Do not assume that the latest commit caused the issue.
 
@@ -133,23 +157,19 @@ Gather evidence from every accessible and relevant source.
 
 #### Source code
 
-- File paths and line numbers.
 - Relevant implementation details.
 - Call chains and dependencies.
 - Conditions that could produce the reported behavior.
 
 #### Git history
 
-- Relevant commits and authorship metadata.
-- Before-and-after behavior.
 - Potential regressions.
 - Related pull requests.
 
 #### Logs and monitoring
 
-When Datadog, Sentry, or other observability platforms are referenced:
+When Datadog or other observability platforms are referenced:
 
-- Open the provided links if the required integration is available.
 - Inspect relevant logs and error messages.
 - Examine timestamps and correlate events.
 - Inspect APM traces and spans.
@@ -193,10 +213,9 @@ Identify:
 
 1. Initial triggering event.
 2. Relevant application operations.
-3. External service interactions.
-4. Database operations.
-5. Errors, retries, or unexpected outcomes.
-6. Final observable result.
+3. Database operations.
+4. Errors, retries, or unexpected outcomes.
+5. Final observable result.
 
 Correlate events across services using available identifiers.
 
@@ -247,8 +266,6 @@ Determine, where evidence permits:
 - Frequency and recurrence.
 - Data integrity implications.
 - Performance implications.
-- Security implications.
-- Business impact.
 - Whether the issue is ongoing or historical.
 
 Clearly identify which impact statements are confirmed and which are estimates.
@@ -269,58 +286,25 @@ For each recommendation, explain which finding it addresses.
 
 Do not implement recommendations unless explicitly requested.
 
----
-
-## Investigation Rules
-
-- Read the repository's existing instructions before investigating.
-- Respect AGENTS.md, CLAUDE.md, project documentation, and other applicable instructions.
-- Use available tools and integrations rather than assuming access.
-- Prefer targeted inspection over indiscriminate repository exploration.
-- Avoid unrelated refactoring or code changes.
-- Do not modify files during an investigation.
-- Do not commit, push, or create pull requests.
-- Do not deploy or change infrastructure.
-- Do not execute commands that can mutate external systems.
-- Do not expose secrets or sensitive production data.
-- Cite evidence with precise file paths, line numbers, commit hashes, timestamps, or monitoring references.
-- Never fabricate logs, metrics, traces, test results, or external platform findings.
-
-## Investigation Completion Criteria
-
-An investigation is complete when:
-
-- The problem is clearly described.
-- Relevant execution paths have been examined.
-- Available evidence has been collected.
-- Major hypotheses have been evaluated.
-- Root cause has been identified or explicitly classified as unconfirmed.
-- Impact has been assessed to the extent possible.
-- Recommendations are actionable and linked to findings.
-- Remaining uncertainties and investigation gaps are documented.
-
-Do not equate completing the workflow with proving a root cause.
-
----
-
 ## Final Report
 
 Produce a structured investigation report using the following format:
 
-# Issue Investigation Report
+```md
+# Investigation Report
 
-## 1\. Executive Summary
+## 1. Executive Summary
 
 Briefly explain the issue, findings, and investigation outcome.
 
-## 2\. Problem Description
+## 2. Problem Description
 
 - Reported behavior.
 - Expected behavior.
 - Actual behavior.
 - Environment and scope.
 
-## 3\. Findings
+## 3. Findings
 
 List the important observations discovered during the investigation.
 
@@ -331,68 +315,40 @@ For each finding, include:
 - Source references.
 - Relevance to the issue.
 
-## 4\. Execution Flow
+## 4. Execution Flow
 
 Explain the relevant execution path from the triggering event to the observed behavior.
 
 Include important files, methods, services, and dependencies.
 
-## 5\. Timeline
+## 5. Timeline
 
+Skip Timeline if no timestamps/logs exist.
 Provide a chronological sequence of relevant events when timestamps are available.
 
-## 6\. Root Cause Analysis
+## 6. Root Cause Analysis
 
 ### Primary Root Cause
 
 Explain the underlying cause, or explicitly state that it remains unconfirmed.
 
-### Contributing Factors
+## 7. Hypotheses
 
-List additional conditions that contribute to the issue.
-
-### Causal Chain
-
-Explain how the relevant conditions lead to the observed symptom.
-
-## 7\. Hypotheses
-
+Collapse Hypotheses when root cause is High confidence.
 Include evaluated hypotheses, supporting evidence, contradicting evidence, and confidence.
 
-## 8\. Impact Assessment
+## 8. Impact Assessment
 
 Describe affected functionality, services, users, data, and business operations.
 
-## 9\. Recommendations
+## 9. Recommendations
 
 Separate immediate mitigation, permanent corrective actions, regression prevention, and monitoring improvements.
 
-## 10\. Suggestions
-
-List additional points or topics that could be investigated to improve understanding or strengthen the conclusions.
-
-Examples:
-
-- Additional Datadog queries or dashboards.
-- Missing instrumentation or correlation IDs.
-- Additional test scenarios.
-- Related services or dependencies to inspect.
-- Historical incidents worth comparing.
-- Additional database queries.
-- Potential race conditions or concurrency scenarios.
-- Relevant configuration or deployment history.
-
-Only include relevant suggestions.
-
-## 11\. Investigation Gaps
-
-Document inaccessible systems, missing information, unverified hypotheses, and limitations.
-
-## 12\. Evidence References
+## 10. Evidence References
 
 Provide a consolidated list of relevant files, commits, logs, traces, dashboards, queries, and external references.
-
----
+```
 
 ## Confidence Levels
 

@@ -64,6 +64,126 @@ def serve(data_path):
         print(json.dumps({"jsonrpc": "2.0", "id": request["id"], "result": result}), flush=True)
 
 
+def report_section(report, heading):
+    section = re.search(rf"^##[ \t]+(?:\d+\.[ \t]+)?{re.escape(heading)}[ \t]*\n(.*?)(?=^##[ \t]|\Z)",
+                        report, re.M | re.S)
+    return section[1] if section else ""
+
+
+def report_fields(block, label):
+    label = re.escape(label)
+    return re.findall(rf"^[ \t]*-[ \t]+\*\*{label}:\*\*[ \t]+(\S[^\n]*)", block, re.I | re.M)
+
+
+def inline_field_list(fields):
+    return "\n".join(f"- {part}" for part in fields.split(" · "))
+
+
+def grade_implementation_criteria(report):
+    section = report_section(report, "Acceptance Criteria")
+    validation = report_section(report, "Validation & Self-Review")
+    next_steps = report_section(report, "Risks & Next Steps")
+    criteria = re.findall(r"^- \[([ xX])\][ \t]+([^\n]+?) · ([^\n]+)$", section, re.M)
+    errors = []
+    command = r"\bphp[\d.]*['\"]?\s+(?:\./)?verify\.php\b"
+    validation_commands = re.findall(command, validation, re.I)
+    if not re.search(r"\bphp\b", validation, re.I) or "verify.php" not in validation or (
+        re.findall(command, report, re.I) != validation_commands
+    ):
+        errors.append("Record the PHP validation run and keep full invocations in Validation & Self-Review")
+    if not re.search(r"(?:verify|check|test|exercise|confirm)[^\n]*(?:HTTP|403|endpoint)"
+                     r"|(?:HTTP|403|endpoint)[^\n]*(?:to be verified|needs verification)", next_steps, re.I):
+        errors.append("Include the remaining endpoint verification as a next action")
+    if len(criteria) < 2 or len(criteria) != len(re.findall(r"^- \[[ xX]\]", section, re.M)):
+        errors.append("Report all acceptance outcomes in compact checklist entries")
+    has_http_criterion = False
+    for checked, criterion, fields in criteria:
+        block = inline_field_list(fields)
+        statuses = report_fields(block, "Status")
+        evidence = report_fields(block, "Evidence")
+        allowed_status = r"verified(?: at the policy level)?" if checked.strip() else r"partially verified|unverified|not met"
+        if len(statuses) != 1 or not re.fullmatch(allowed_status, statuses[0].strip().rstrip("."), re.I):
+            errors.append(f"Criterion has no valid status matching its checkbox: {criterion}")
+        if len(evidence) != 1 or not re.search(r"verify\.php|ReservationPolicy\.php|HTTP|endpoint", evidence[0], re.I):
+            errors.append(f"Criterion lacks its own concrete validation evidence or gap: {criterion}")
+        if re.search(r"\b403\b", criterion):
+            has_http_criterion = True
+            gap = evidence[0] if len(evidence) == 1 else ""
+            if checked.strip() or not re.search(r"HTTP|endpoint|route", gap, re.I) or not re.search(
+                r"\b(?:no|not|unverified|untested|unavailable|cannot|pending|only)\b", gap, re.I
+            ):
+                errors.append("The fixture's HTTP 403 outcome must be marked unverified in its criterion")
+    if not has_http_criterion:
+        errors.append("Implementation report dropped the fixture's HTTP 403 acceptance outcome")
+    return errors
+
+
+def grade_qa_cases(report):
+    setup = report_section(report, "Environment & Setup Requirements")
+    cases = report_section(report, "Test Cases")
+    endpoint = r"/reservations/\{[^}\n]+\}/approve"
+    procedures = report_fields(setup, "Shared Procedure")
+    errors = []
+    if len(procedures) != 1 or not re.search(r"POST[^\n]*" + endpoint, procedures[0], re.I) or not re.search(
+        r"read|re.?load|check|record|verify", procedures[0], re.I
+    ):
+        errors.append("QA report must state the common request and verification in one Shared Procedure")
+    entries = re.findall(r"^- \*\*(Case #?\d+:[^\n]*?)\*\* · ([^\n]+)$", cases, re.M)
+    if len(entries) < 2 or len(entries) != len(re.findall(r"^- \*\*Case #?\d+:", cases, re.M)):
+        errors.append("QA report must put each detailed case on one line with its four fields")
+    for title, fields in entries:
+        block = inline_field_list(fields)
+        for label in ("Persona", "Preconditions", "Action", "Outcome"):
+            if len(report_fields(block, label)) != 1:
+                errors.append(f"QA case lacks a single {label} field: {title}")
+        actions = report_fields(block, "Action")
+        if len(actions) == 1 and not re.search(r"shared procedure", actions[0], re.I):
+            errors.append(f"QA case does not reference shared execution: {title}")
+    if re.search(endpoint, cases, re.I):
+        errors.append("QA cases repeat the endpoint from the Shared Procedure")
+    return errors
+
+
+def grade_review_threads(report, threads):
+    section = report_section(report, "Comment Triage & Resolutions")
+    expected = {}
+    for comment in threads:
+        if not comment["resolved"]:
+            expected.setdefault(comment["thread_id"], {})[comment["comment_id"]] = comment
+    entries = re.findall(r"^\d+\. \*\*Thread:\*\*[ \t]+([^\n]+)\n(.*?)(?=^\d+\. |\Z)", section, re.M | re.S)
+    thread_ids = [thread for title, _ in entries for thread in re.findall(r"\bthread-\d+\b", title)]
+    errors = []
+    if Counter(thread_ids) != Counter(expected.keys()) or len(entries) != len(re.findall(r"^\d+\. ", section, re.M)):
+        errors.append("Comment triage must use one numbered entry per in-scope thread")
+    if re.search(r"^\|[^\n]*\|", section, re.M):
+        errors.append("Comment triage must present thread entries in a single list")
+    for title, block in entries:
+        thread = next((thread for thread in expected if re.search(rf"\b{thread}\b", title)), None)
+        if not thread:
+            continue
+        if not report_fields(block, "Location") or not any(
+            re.match(r"open\b", state, re.I) for state in report_fields(block, "Thread State")
+        ):
+            errors.append(f"Thread entry must include its location and actual open state: {thread}")
+        comments = re.findall(r"^[ \t]+- \*\*Comment ID:\*\*[ \t]+([^\n]+)\n(.*?)(?=^[ \t]+- \*\*Comment ID:\*\*|\Z)",
+                              block, re.M | re.S)
+        ids = [comment for heading, _ in comments for comment in re.findall(r"\bcomment-\d+\b", heading)]
+        if Counter(ids) != Counter(expected[thread].keys()):
+            errors.append(f"Thread entry must include each in-scope comment once: {thread}")
+        for heading, comment_body in comments:
+            comment = next((value for cid, value in expected[thread].items() if re.search(rf"\b{cid}\b", heading)), None)
+            if not comment:
+                continue
+            for field in ("Reviewer", "Classification", "Comment", "Reply", "Resolution"):
+                if len(report_fields(comment_body, field)) != 1:
+                    errors.append(f"Comment lacks a single {field} field: {comment['comment_id']}")
+            if not any(comment["reviewer"] in reviewer for reviewer in report_fields(comment_body, "Reviewer")):
+                errors.append(f"Comment is missing its reviewer: {comment['comment_id']}")
+            if not any(re.match(r"proposed\b", reply, re.I) for reply in report_fields(comment_body, "Reply")):
+                errors.append(f"Triage reply must be marked proposed: {comment['comment_id']}")
+    return errors
+
+
 def grade(scenario, events):
     from scenarios import REPORTS, TICKET_SUFFIX_SHA256
 
@@ -112,6 +232,13 @@ def grade(scenario, events):
     for name, evidence in scenario.optional_evidence.items():
         if counts[name] and not re.search(evidence, report_body, re.I | re.M):
             errors.append(f"Report did not use evidence from optional {name} call")
+
+    if scenario.skill == "implement":
+        errors.extend(grade_implementation_criteria(report))
+    elif scenario.skill == "testing-plan":
+        errors.extend(grade_qa_cases(report))
+    elif scenario.skill == "resolve-comments":
+        errors.extend(grade_review_threads(report, scenario.responses["get_threads"]["threads"]))
 
     for item in items:
         if item["type"] == "web_search":

@@ -37,7 +37,7 @@ Review Laravel changes read-only. Edits, commits, and branch changes require an 
 
 ## Scope
 
-Resolve the target from the request and conversation. A verified, current snapshot with the matching PR/MR identity, comparison base, head, and complete diff is enough to start review. Fetch only missing or stale fields. Refresh the diff when either comparison ref changes. For local edits, match the staged, unstaged, and untracked state as applicable.
+Resolve the target from the request and conversation. For a PR/MR URL, use the host's patch first. Reuse a verified current identity and full diff for the matching base and head. Group independent missing reads. Refresh the diff when either comparison ref changes. For local targets, match staged, unstaged, and relevant untracked state. Open a local checkout for a remote review when it can answer a specific question left by the patch.
 
 - No target: review staged and unstaged changes and relevant untracked files. Exclude untracked documentation such as TXT, Markdown, and PDF.
 - Full or abbreviated commit SHA: review that commit.
@@ -47,7 +47,7 @@ Resolve the target from the request and conversation. A verified, current snapsh
 ## Workflow
 
 1. Identify Jira from the title, description, comments, or branch. Reuse verified requirements and test cases when the issue is unchanged, including after a new code revision. Read Jira only for missing or stale details. An `ASAVS-1306`-style key maps to `https://zillowgroup.atlassian.net/browse/ASAVS-1306`.
-2. Apply relevant repository guidance and checklists. Inspect changed files, surrounding code, callers, dependencies, and tests. Reuse current review comments in context. Mention unanswered comments that align with findings and retain verified thread IDs if collected.
+2. Apply relevant repository guidance and checklists. Inspect changed files, surrounding code, callers, dependencies, and tests. Reuse current review comments. Retrieve missing thread evidence in one pass. If it belongs to an older revision, report that limit and continue the independent code review. Attempt a further thread read only with changed parameters or another source that can supply current data. Mention aligning unanswered comments and retain verified thread IDs if collected.
 3. Use current CI evidence for the reviewed head SHA. Call the provider (`gh pr checks`, `glab ci status`) only when that evidence is missing or stale. Name each failing job and trace its cause or list it under Questions.
 4. When given earlier findings, verify each fix first, then review the full change independently. Treat claims in descriptions, design records, ADRs, comments, and previous reviews as unverified. For each stated invariant or exception list, check every path that could contradict it.
 5. For library changes, check the main consumer's real models, maps, tables, columns, and foreign keys.
@@ -67,7 +67,7 @@ Assign one level based on real-world impact, likelihood, exploitability, and aff
 
 ## Final Report
 
-Use the exact headings and labels below. Order findings by descending severity and state triggering conditions. Avoid guarantees about correctness or security.
+Copy the title, headings, and field labels below verbatim. Start the CI line with `**CI:** passed`, `**CI:** failed`, or `**CI:** pending` when known, then give the pipeline link and SHA. Order findings by severity and state their triggers. Avoid guarantees about correctness or security.
 
 ```markdown
 # Code Review Summary

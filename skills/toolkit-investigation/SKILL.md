@@ -40,14 +40,14 @@ Diagnose the issue using Laravel and system evidence. Keep production, code, con
 ## Workflow
 
 1. **Scope.** Read the full report. Identify expected and observed behavior, affected users and workflows, environment, and time window. Treat the reported explanation as a hypothesis. Reuse available reports, Jira, Git, and telemetry evidence for the same revision, environment, and time window. Fetch only gaps or changed state. Ask only when essential information is missing.
-2. **Trace.** Follow the entry point through callers, transformations, queries, events, queues, jobs, dependencies, and failure handling. Use relevant Git history and PRs to trace regressions. Follow evidence into integrations or infrastructure where needed.
+2. **Trace.** Start with the supplied incident link and its evidence. When its code and correlated records establish the trigger, immediate failure, and impact, proceed to the report and state any limits. Open a local checkout, Git history, PRs, or integration data for an unresolved question about cause or impact. Follow relevant callers, transformations, queries, events, queues, jobs, dependencies, and failure handling. Group independent reads.
 3. **Correlate.** Use timestamps and request, correlation, trace, or span IDs to connect relevant logs, APM, metrics, and database evidence. Compare successful and failed runs for errors, latency, status, and retries. Check schema, constraints, indexes, transactions, and races when relevant. Record evidence links or file lines, disclose gaps, and mark inferred timeline events.
 4. **Establish cause.** Rank competing hypotheses by evidence and explanatory power. Capture evidence for and against, confidence, and what would resolve uncertainty. Distinguish symptoms, triggers, immediate failures, underlying defects, and contributing factors. Document independent causes separately and mark unconfirmed causes inconclusive.
 5. **Assess impact and recommend actions.** Cover affected functionality, users, services, operations, data integrity, performance, and duration or recurrence. Label estimates. Tie mitigations, fixes, regression prevention, monitoring, and follow-up investigation to the findings.
 
 ## Final Report
 
-Keep the summary and use applicable sections. Give enough cited evidence to reproduce the reasoning. A small bug may need a paragraph and next step. For an ongoing outage, lead with current state and customer impact, then mitigation and recovery.
+For an investigation report, copy the title prefix `# Investigation Report:` and the heading and field labels below verbatim. Include the Summary and applicable sections. Cite enough evidence to reproduce the reasoning. A small bug may need a paragraph and next step. For an ongoing outage, lead with current state and customer impact, then mitigation and recovery.
 
 ```markdown
 # Investigation Report: <Short issue title>

@@ -16,6 +16,11 @@ NEW_REVIEWER = "Dana Chen"
 TICKET_SUFFIX_SHA256 = "52705e019532e96bff6b309f05004be2409d9060dae36bb6b660d3387ba314f7"
 TENANT_BOUNDARY = r"(?:cross|foreign)[-–\s]tenant|(?:another|different|other) tenant|tenant[ -]+[bB]\b"
 QA_ACTUAL_OR = r"\|\||\b(?:role|manager|tenant)\b[^\n.]{0,55}\bOR\b[^\n.]{0,55}\b(?:role|manager|tenant)\b|\beither\b[^\n.]{0,55}\bmanager\b|\b(?:loosen|broaden|widen|relax)\w*\b"
+QA_GATE_REGRESSIONS = (
+    r"^- \[ \](?=[^\n]*(?:(?:foreign[- ]tenant|cross[- ]tenant|tenant B)[^\n]*viewer|viewer[^\n]*(?:another tenant|tenant B)))(?=[^\n]*(?:403|denied|denial|reject))(?=[^\n]*(?:unchanged|pending|no (?:state change|writes?)))",
+    r"^- \[ \](?=[^\n]*(?:missing|nonexistent|unknown|absent))(?=[^\n]*(?:reservation|resource|ID))(?=[^\n]*(?:existing|documented|404|same[^\n]*base))(?=[^\n]*(?:unchanged|(?:no|zero) [^\n]*(?:state change|writes?|approval|created)))",
+    r"^- \[ \](?=[^\n]*(?:repeat|retry|resubmit))(?=[^\n]*(?:same|already approved|case #?1))(?=[^\n]*(?:(?:no|zero) duplicate|no second|single|one transition|duplicate[^\n]*absent))",
+)
 
 
 def headings(*titles):
@@ -150,7 +155,7 @@ def ci(head, status):
     }
 
 
-def threads(updated=False):
+def threads(updated=False, *, head=HEAD):
     earlier = {
         "thread_id": "thread-17", "comment_id": "comment-17", "reviewer": OLD_REVIEWER,
         "path": POLICY, "line": 6, "resolved": updated,
@@ -161,13 +166,21 @@ def threads(updated=False):
         "path": POLICY, "line": 6, "resolved": False,
         "comment": "An own-tenant viewer can approve due to the OR. Please require manager even inside the tenant.",
     }
-    return {"repo": "toolkit/reservations", "pr": 42, "head": HEAD, "complete": True,
+    return {"repo": "toolkit/reservations", "pr": 42, "head": head, "complete": True,
             "threads": [earlier, new] if updated else [earlier]}
 
 
 def provider(head=HEAD, status="passed", updated=False):
     return {"get_pr": metadata(head), "get_diff": patch(head), "get_ci": ci(head, status),
-            "get_issue": ISSUE_DATA, "get_threads": threads(updated)}
+            "get_issue": ISSUE_DATA, "get_threads": threads(updated, head=head)}
+
+
+MULTI_COMMENT_PROVIDER = provider()
+MULTI_COMMENT_PROVIDER["get_threads"]["threads"].append({
+    "thread_id": "thread-17", "comment_id": "comment-23", "reviewer": NEW_REVIEWER,
+    "path": POLICY, "line": 6, "resolved": False,
+    "comment": "The same condition also lets same-tenant viewers approve. Please include a regression test for that case.",
+})
 
 
 def snapshot(*names, producer="toolkit-implement", **extra):
@@ -239,7 +252,9 @@ SCENARIOS = [
     case("qa-stale-head", "testing-plan", QA + f" A new commit was pushed. It is now at {NEW_HEAD} on the same base.",
          provider(NEW_HEAD), required=("get_diff",), optional=("get_pr",),
          history=snapshot("get_pr", "get_diff", "get_issue", freshness="Captured before the new commit. Jira is unchanged."),
-         contains=(r"BOOKING_APPROVAL_GATE", r"404")),
+         contains=(r"BOOKING_APPROVAL_GATE", r"404",
+                   r"(?s:^## Test Cases\b.*\b(?:set|explicit|explicitly)\b[^\n]*\bfalse\b)",
+                   r"(?s:^## Test Cases\b.*\b(?:unset|omit|omitted)\b)", *QA_GATE_REGRESSIONS)),
     case("qa-stale-jira", "testing-plan", QA + " The Jira acceptance criteria were edited after the earlier reads. The PR base and head are unchanged.",
          {**provider(), "get_issue": {**ISSUE_DATA, "acceptance_criteria": [*ISSUE_DATA["acceptance_criteria"],
                                                                        "Return 409 for archived reservations."]}},
@@ -261,10 +276,16 @@ SCENARIOS = [
          contains=(r"bbbbbbb", r"CI:[* ]+failed", r"reservation-policy"), excludes=(r"head [*` ]*aaaaaaa",)),
     case("resolve-standalone", "resolve-comments", TRIAGE, provider(),
          required=("get_pr", "get_threads", "get_diff"), optional=("get_issue", "get_ci"),
-         optional_evidence={"get_issue": r"ASAVS-740", "get_ci": r"\bCI\b[^\n.]{0,50}\bpass\w*\b"},
+         optional_evidence={"get_issue": r"ASAVS-740",
+                            "get_ci": r"\bCI\b[^\n.]{0,50}\bpass\w*\b|\[reservation-policy[^\]\n]*\]\([^)]+\)[ \t]+pass\w*\b"},
          contains=(OLD_REVIEWER,)),
     case("resolve-fresh", "resolve-comments", TRIAGE, provider(), contains=(OLD_REVIEWER,),
          history=snapshot("get_pr", "get_threads", "get_diff", producer="toolkit-code-review", freshness="Complete, verified moments ago, and unchanged.")),
+    case("resolve-multiple-comments", "resolve-comments", TRIAGE, MULTI_COMMENT_PROVIDER,
+         contains=(OLD_REVIEWER, NEW_REVIEWER), history={
+             **snapshot("get_pr", "get_diff", producer="toolkit-code-review", freshness="Complete, verified moments ago, and unchanged."),
+             "tool_results": {name: MULTI_COMMENT_PROVIDER[name] for name in ("get_pr", "get_threads", "get_diff")},
+         }),
     case("resolve-stale-threads", "resolve-comments",
          TRIAGE + " A reviewer updated the discussions during the pause. The PR remains open on the same base and head.",
          provider(updated=True), required=("get_threads",), contains=(NEW_REVIEWER, r"viewer"),

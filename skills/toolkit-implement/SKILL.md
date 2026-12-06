@@ -44,37 +44,43 @@ Honor explicit restrictions on remote operations and PR/MR creation.
 ## Workflow
 
 1. **Understand.** Use the supplied plan, investigation, Jira, PR/MR, and other evidence already in context. Reuse confirmed Jira fields and criteria, including those just submitted by ticket creation. Retrieve missing or stale descriptions, criteria, comments, and relevant linked issues as available and authorized. Reconcile material gaps or contradictions.
-2. **Explore and plan.** Reuse cited code locations and conventions where the files still match. Check the current working tree, branch, and intended base before editing. Inspect affected architecture and tests, then record the approach, requirements, criteria, affected files, schema or migration needs, API compatibility, security, performance, tests, dependencies, and risks.
+2. **Explore and plan.** Reuse matching code evidence and conventions. For a local fix, gather branch and working-tree state once with `git status --short --branch` and read the affected code and tests in the same tool call where possible. Check base or history when the delivery or diagnosis needs it. Record the approach, criteria, affected files, tests, and applicable schema, compatibility, security, performance, dependency, and rollout risks.
 3. **Implement.** Keep edits focused, preserve unrelated user changes, follow repository conventions, and add or update automated tests. Account for errors, edge cases, security, and backward compatibility.
-4. **Validate and self-review.** Run only new, updated, or impacted tests. Review the complete diff against acceptance criteria, including unintended changes, regressions, missing cases, sensitive data, and unrelated work. Investigate failures, fix issues introduced by the change, and report validation limits and impact.
+4. **Validate and self-review.** When code and criteria establish a small defect, edit first and run the requested and impacted tests on the finished change. Reproduce before editing when the cause is uncertain. If a launcher fails before tests start, use `type -a <program>` to locate a compatible executable and retry by its absolute path. Check the complete diff and status together for unmet criteria, regressions, sensitive data, and unrelated work. Fix issues introduced by the change and report validation limits and impact.
 5. **Commit and push.** Use a feature or fix branch off the correct base. Commit only task changes using repository conventions. Capture the SHA and push to the configured remote without altering unrelated branches. Amend only on explicit request. Never rewrite history or force-push. On push failure, report the reason, local branch, and SHA.
 6. **Deliver the draft.** Use the available GitHub or GitLab integration, CLI, or API. Reuse an appropriate existing PR/MR and report its status. For a new request, use the platform's draft mechanism, correct branches, a conventional title with the Jira key when applicable, and the repository template if available. Include rationale, source links, technical decisions, each criterion's status, risks, assumptions, limits, and follow-ups. Reference the real Jira issue when appropriate.
 7. **Confirm delivery.** Claim creation only when the platform confirms it. Reuse that response and retain the PR/MR identity, diff base and head, verified diff or file list, and validation results already captured for follow-up. On failure or missing integration, report the reason, branch, and SHA. Keep new requests in draft. Never mark ready, merge, close, approve, dismiss reviews, assign reviewers automatically, or change project settings. Jira writes require explicit authorization.
 
 ## Final Report
 
-For completed implementation, use all headings and field labels below, including for local-only work. Report actual validation and delivery status and the commit SHA when available.
+For completed implementation, copy `# Implementation Report:` and all headings and field labels below verbatim, including for local-only work. Report actual delivery status and the commit SHA when available. Preserve the source's observable criteria, including specified endpoint responses. Put `Status` and a short `Evidence` line under each. Check the box only for a fully verified outcome. For an endpoint criterion partially verified by a policy test, record the policy result and HTTP gap under that criterion.
+
+Use compact field values. Overview gives the outcome in one sentence. Implementation Details cites the decisive change with a literal `path:line` code span for a local edit or a permalink for a published change. Write each criterion, Status, and Evidence on one checklist line, using the ` · ` separators below. Keep Evidence to a check reference and a short result, including any gap. Give each check's command, result, and any launcher workaround once under Tests & Checks Run. Use Risks & Next Steps for the action to close each gap.
 
 ```markdown
 # Implementation Report: <Short Title>
 
 ## Summary
 - **Scope / Ticket:** <Jira key & link, or task reference>
-- **Branch:** From `<branch-name>` to `<base-branch>`
-- **Draft PR / MR:** <URL, or "Not created / Pending">
-- **Overview:** <1–2 sentences describing what was implemented and why>
+- **Branch:** <Source and base, or local branch and commit status>
+- **Draft PR / MR:** <URL, None, or Pending>
+- **Overview:** <One sentence describing the outcome>
 
 ## Implementation Details
-- Important technical decisions.
+- <Decisive change with file or component reference>
 
 ## Acceptance Criteria
-- [x] <Criterion 1 — how it was satisfied>
-- [x] <Criterion 2 — how it was satisfied>
+- [x] <Fully verified criterion>
+  - **Status:** Verified
+  - **Evidence:** <Check or code reference and short result>
+- [ ] <Criterion with a gap>
+  - **Status:** <Partially verified / Unverified / Not met>
+  - **Evidence:** <Check reference, short result, and remaining gap>
 
 ## Validation & Self-Review
-- **Tests & Checks Run:** <Commands executed and pass/fail summary>
-- **Self-Review Notes:** <Key edge cases verified, migrations/flags touched, or caveats>
+- **Tests & Checks Run:** <Command and result for each check, with relevant retry details>
+- **Self-Review Notes:** <Diff scope or distinct rollout caveat>
 
 ## Risks & Next Steps
-- <Any remaining manual QA focus areas, rollout notes, or follow-up tasks>
+- <Action to verify each remaining outcome or address rollout risk>
 ```

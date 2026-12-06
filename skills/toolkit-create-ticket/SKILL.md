@@ -108,6 +108,6 @@ No
 
 Use an authorized Jira integration to create the issue in [ASA: Vendor Storefront](https://zillowgroup.atlassian.net/jira/software/c/projects/ASAVS/boards/12608) (ASAVS). Set type, summary, and description with acceptance criteria and the appended block. Follow project conventions and required fields. Leave optional fields such as priority, labels, components, and assignee unset.
 
-Use Jira's successful create response as confirmation when it identifies the created issue. Otherwise verify creation in Jira. Keep the confirmed key, URL, and submitted criteria available for follow-up. Report the URL on success or the failure and prepared ticket content for manual creation.
+For a new issue, submit the prepared payload directly. Read an existing issue only if it is a source for the ticket. Use a successful create response with the new issue identity as confirmation. Verify creation separately only when the result leaves it uncertain. Retain the confirmed key, URL, and submitted criteria for follow-up. Report the URL on success or the failure and prepared ticket content for manual creation.
 
 Modify existing issues only on explicit request. Status transitions and assignments require authorization.

@@ -33,10 +33,10 @@ disallowed-tools:
 
 Produce a reproducible manual QA plan. Keep the workflow read-only. Edits, destructive commands, and posting require an explicit request.
 
-1. **Confirm scope.** Start with `$ARGUMENTS` and conversation context. For a proposed fix without an implementation target, derive cases from the investigation, preserve its evidence links, and label assumptions. Open investigation sources only for facts needed to write the cases. For code changes, reuse verified PR/MR details, diff or changed files, Jira criteria, and implementation notes. Refresh the diff when the base, head, or relevant working-tree state changes. Reuse PR/MR identity and Jira criteria while they remain current. Fetch only missing or stale fields needed to account for changed files, endpoints, migrations, and config. Consult CI or review threads only when requested or when they resolve a specific QA gap.
-2. **Find prerequisites.** When reviewing code changes, inspect changed files and direct callers or policies for missing setup details. Identify environments, flags and config, roles and tenants, scopes, seeded data, account states, workers, migrations, cache clears, and external mocks as applicable.
-3. **Design cases.** Describe what the change actually does and use the acceptance criteria for expected outcomes. Flag visible mismatches as cases likely to fail. Cover core criteria, authorization and tenant boundaries, validation and failure cases, and regressions for shared paths or API consumers. Consider empty, null, or boundary values, duplicates, invalid payloads, and dependency failures. Expand permission cases for policy, middleware, or query changes. Use actual controls, exact inputs, reproducible steps, and observable outcomes. Scale coverage to risk.
-4. **Deliver the plan.** Use the template below and omit inapplicable sections.
+1. **Confirm scope.** Resolve `$ARGUMENTS` from the request and context. For a proposed fix, derive cases directly from a complete investigation. Carry forward its evidence links and label assumptions. For a PR/MR URL, start with the host patch and linked criteria, using matching evidence already in context. Fetch missing metadata, patch, and criteria once. Refresh the diff when the base, head, or relevant working tree changes. Keep current identity and criteria. Use local Git for local targets or a QA question that requires a matching checkout. Consult CI, review threads, or investigation sources when requested or when a required fact is missing.
+2. **Find prerequisites.** Identify relevant environments, flags, roles, tenants, scopes, data, account states, workers, migrations, cache clears, and external mocks. Read changed files and direct callers or policies together when needed to resolve missing setup facts.
+3. **Design cases.** Describe actual behavior and use acceptance criteria for expected outcomes. Quote the decisive predicate or config value once and mark any likely failures in their cases. Cover relevant boundaries, permissions, validation failures, dependency failures, and regressions. For a gate change on an existing write endpoint, cover the enabled path and the disabled path, including explicit and default disabled values when applicable. With the gate enabled, add applicable checklist items for a least-privileged foreign-tenant denial, a valid missing-resource ID, and a repeat of a successful request on the same resource. Check expected responses and state or side effects, including no duplicate side effects on a repeat.
+4. **Deliver the plan.** Copy `# Testing Plan:`, the three `##` headings, and the field labels below. Put links and an unambiguous revision in Scope. Give shared data, accounts, and gate defaults once. Describe the common request and read-back in Shared Procedure. Use one bullet line per detailed case, with the four labels and separators shown below. Use short values for the inputs, response, and state. Give checklist-wide instructions once above the checklist and one concise line per regression.
 
 ```markdown
 # Testing Plan: <PR/MR Title or Short Feature Summary>
@@ -49,24 +49,25 @@ Produce a reproducible manual QA plan. Keep the workflow read-only. Edits, destr
 - **Feature Flags / Config:** <Required flags or env vars, or "None">
 - **User Personas & Roles:** <Accounts/roles needed to run the cases>
 - **Test Data & Preconditions:** <Required records, states, migrations, or background workers>
+- **Shared Procedure:** <Common execution and verification steps, when applicable>
 
 ## Test Cases
 
 ### 1. Happy Path
 
-- **Case #1: <Short Descriptive Title>**
-  - **Persona:** <Role / user type performing the action>
-  - **Preconditions:** <Specific starting state or data needed for this case>
-  - **Action:** <Step-by-step action, endpoint request, or UI interaction>
-  - **Outcome:** <Concrete, observable expected result (UI state, HTTP status/payload, DB state, or side effect)>
+- **Case #1: <Short title>**
+  - **Persona:** <Account>
+  - **Preconditions:** <Starting state>
+  - **Action:** Shared Procedure, <case input>
+  - **Outcome:** <Response and state or side effect>
 
 ### 2. Edge Cases & Error Handling
 
-- **Case #2: <Short Descriptive Title>**
-  - **Persona:** <Role / user type>
-  - **Preconditions:** <Specific starting state or data needed for this case>
-  - **Action:** <Boundary condition, invalid input, or failure trigger>
-  - **Outcome:** <Expected graceful failure, validation error, or fallback behavior>
+- **Case #2: <Short title>**
+  - **Persona:** <Account>
+  - **Preconditions:** <Starting state>
+  - **Action:** Shared Procedure, <boundary input>
+  - **Outcome:** <Rejection or fallback and state>
 
 ### 3. Permissions & Regression Checks
 - [ ] **<Regression / Auth Check #1>:** <What existing behavior or unauthorized path to verify and expected result>

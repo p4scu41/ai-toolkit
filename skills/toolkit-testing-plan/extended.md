@@ -1,5 +1,5 @@
 ---
-name: toolkit-test-plan
+name: toolkit-testing-plan
 description: >
   Generate a detailed, risk-based QA testing plan and structured test cases from current
   implementation context (such as `toolkit-implement` output), git diffs, branches, GitHub
@@ -55,13 +55,12 @@ Act as a Senior Principal Software & QA Engineer creating a thorough, practical 
    - Inspect `$ARGUMENTS` and prior messages in the current session—especially outputs from `toolkit-implement`, recent file edits, Jira acceptance criteria already fetched, or implementation notes.
    - Reuse verified context from the conversation instead of redundantly re-fetching Jira tickets or PR/MR metadata already present in context.
 2. **Verify against repository state:**
-   - Run `git status` and `git diff` (against `HEAD` for uncommitted changes from `toolkit-implement`, or against `main`/`master` for committed branch work) to confirm every modified file, endpoint, migration, and config change is accounted for.
+   - Run `git status` and `git diff` (against `HEAD` for uncommitted changes from `toolkit-implement`, or against `main` for committed branch work) to confirm every modified file, endpoint, migration, and config change is accounted for.
 3. **Fetch missing PR/MR & Jira context (only if needed):**
    - If a PR/MR exists or Jira keys (e.g., `PROJ-123`) were not yet loaded in the conversation, check `git remote -v` and fetch details via `gh pr view` (GitHub), `glab mr view` (GitLab), or read-only Jira MCP tools.
 
-
 ### Phase 2: Identify Prerequisites & Environment Setup
-Inspect the changed code (`Read`, `Grep`) to determine everything a tester needs before running test cases:
+Inspect the changed code (`Read`, `Grep`) to determine everything a tester needs before running test cases. Restrict Read/Grep to the changed files and their direct callers/policies—avoid broad repo scans:
 - **Environment & Feature Flags:** Required `.env` variables, feature flags, or config toggles (including enabled vs. disabled states).
 - **Roles & Permissions:** Specific user personas, roles, tenant types, or auth scopes touched by the change.
 - **Test Data & Seed State:** Required database records, account states, third-party sandbox fixtures, or queue workers.
@@ -82,7 +81,6 @@ Output the testing plan using the template below (omit sections that do not appl
 
 ## Overview
 - **Scope:** <Branch, PR/MR link/number, and Jira ticket if found>
-- **Risk Level:** <Low | Medium | High> — <1-sentence justification based on blast radius>
 - **Summary of Changes:** <1–2 sentences describing what changed and what needs verification>
 
 ## Environment & Setup Requirements

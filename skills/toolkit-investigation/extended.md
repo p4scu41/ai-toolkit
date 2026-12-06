@@ -198,7 +198,6 @@ When database access or query evidence is available:
 
 - Inspect relevant schemas and relationships.
 - Examine query behavior.
-- Identify missing, duplicated, or inconsistent data.
 - Investigate transaction boundaries.
 - Consider race conditions and concurrency.
 - Check relevant constraints and indexes.
@@ -288,67 +287,39 @@ Do not implement recommendations unless explicitly requested.
 
 ## Final Report
 
-Produce a structured investigation report using the following format:
+Use this template as a starting point. Keep the summary and include only sections and fields that help the reader understand the issue or act on it. A small local bug may need one paragraph and a next step. For an ongoing outage, lead with current state and customer impact, then cover mitigation and recovery.
 
-```md
-# Investigation Report
+```markdown
+# Investigation Report: <Short issue title>
 
-## 1. Executive Summary
+## Summary
 
-Briefly explain the issue, findings, and investigation outcome.
+- **Current state:** <Ongoing, mitigated, or recovered. Note any residual impact.>
+- **Cause assessment:** <Confirmed, probable, or inconclusive. Include confidence when useful: High, Medium, Low, or Unconfirmed.>
+- **Scope:** <Relevant ticket, PR/MR, service, environment, or branch.>
 
-## 2. Problem Description
+<What happened, who or what was affected, and the main conclusion.>
 
-- Reported behavior.
-- Expected behavior.
-- Actual behavior.
-- Environment and scope.
+## Findings and Cause
 
-## 3. Findings
+<Describe expected and observed behavior. Trace the failure from the trigger through the immediate failure to the underlying cause, when established. Cite relevant file lines, commits, logs, traces, or metrics alongside the claims they support. Mark inferred steps.>
 
-List the important observations discovered during the investigation.
+<Include competing hypotheses when they affect the conclusion or next step. Explain the evidence for and against each relevant theory and what would resolve any remaining uncertainty.>
 
-For each finding, include:
+## Impact
 
-- Description.
-- Supporting evidence.
-- Source references.
-- Relevance to the issue.
+<Describe affected users, services, workflows, or data, with duration or frequency where known. Distinguish confirmed impact from estimates and ongoing risk.>
 
-## 4. Execution Flow
+## Timeline
 
-Explain the relevant execution path from the triggering event to the observed behavior.
+- `<YYYY-MM-DD HH:MM TZ>` — <Event and supporting evidence. Label inferred timestamps.>
 
-Include important files, methods, services, and dependencies.
+## Next Steps
 
-## 5. Timeline
-
-Skip Timeline if no timestamps/logs exist.
-Provide a chronological sequence of relevant events when timestamps are available.
-
-## 6. Root Cause Analysis
-
-### Primary Root Cause
-
-Explain the underlying cause, or explicitly state that it remains unconfirmed.
-
-## 7. Hypotheses
-
-Collapse Hypotheses when root cause is High confidence.
-Include evaluated hypotheses, supporting evidence, contradicting evidence, and confidence.
-
-## 8. Impact Assessment
-
-Describe affected functionality, services, users, data, and business operations.
-
-## 9. Recommendations
-
-Separate immediate mitigation, permanent corrective actions, regression prevention, and monitoring improvements.
-
-## 10. Evidence References
-
-Provide a consolidated list of relevant files, commits, logs, traces, dashboards, queries, and external references.
+- <Action tied to a finding. Include an owner or a way to verify the result when useful.>
 ```
+
+Include a timeline when the sequence helps explain the failure, response, or recovery. Order next steps by urgency. Cover mitigation and recovery verification first when needed, then any supported fix, regression prevention, monitoring, or remaining investigation.
 
 ## Confidence Levels
 

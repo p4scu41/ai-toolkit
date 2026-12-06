@@ -46,7 +46,7 @@ Check Git context and resolve the requested target:
 - Branch: compare it against its parent branch.
 - URL or review number, including `#123`: identify the repository and fetch the GitHub PR or GitLab MR changes.
 
-## Review
+## Workflow
 
 1. Look for a Jira key in the PR or MR title, description, comments, or branch name. Always read the ticket when you can identify the key, including its requirements and test cases. A key such as `ASAVS-1306` maps to `https://zillowgroup.atlassian.net/browse/ASAVS-1306`.
 2. Read relevant repository guidance, requirements, and documentation. Inspect changed files, surrounding code, callers, dependencies, and tests. Read relevant checklist references when available. Mention unanswered PR or MR comments that align with findings.
@@ -71,7 +71,7 @@ Assign one level based on real-world impact, likelihood, exploitability, and aff
 
 Use the exact headings and field labels below. Lead with findings in descending severity. Use concise, matter-of-fact prose and specify the inputs, environments, or conditions that trigger each issue. Avoid claiming the code is guaranteed defect-free or secure.
 
-```md
+```markdown
 # Code Review Summary
 
 **Overall assessment:** [Approved / Approve with nits / Request changes]

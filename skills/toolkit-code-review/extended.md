@@ -231,7 +231,7 @@ Evaluate the changes across these dimensions:
 
 You MUST use this format for the final report
 
-```md
+```markdown
 # Code Review Summary
 
 **Overall assessment:** [Approved / Approve with nits / Request changes]

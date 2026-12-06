@@ -2,8 +2,7 @@
 name: toolkit-code-review
 description: Review Laravel pull requests, merge requests, Git diffs, staged changes, commits, or implementations before merge or deployment. Report actionable correctness, security, performance, data-integrity, architecture, and test risks.
 when_to_use: >
-  Invoke when the user asks for a code review, PR/MR review, diff audit, or pre-merge check.
-  Skip during active feature implementation, bug fixing, or general code explanation.
+  Invoke when the user asks for a code review, PR/MR review, diff audit, or pre-merge check. Skip during active feature implementation, bug fixing, or general code explanation.
 argument-hint: "[branch-name | PR/MR-number | PR/MR-link | commit-range]"
 allowed-tools:
   - Read

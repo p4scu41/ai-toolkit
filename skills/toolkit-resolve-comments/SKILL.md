@@ -31,7 +31,7 @@ allowed-tools:
 
 # Resolve Comments
 
-Evaluate existing GitHub PR or GitLab MR feedback on its merits. Use the supplied URL, repository and number, specific comments, authorization instructions, or toolkit-code-review report. Ask if the target is ambiguous.
+Act as a Senior Principal Laravel Engineer. Evaluate existing GitHub PR or GitLab MR feedback on its merits. Use the supplied URL, repository and number, specific comments, authorization instructions, or toolkit-code-review report. Ask if the target is ambiguous.
 
 ## Gather and Triage
 
@@ -65,7 +65,7 @@ Wait for explicit confirmation and perform only the authorized actions.
 ## Implement, Validate, and Follow Up
 
 1. Apply minimal approved fixes to the underlying concerns. Follow repository conventions, preserve user changes, avoid unrelated edits, add or update relevant tests, and account for edge cases and backward compatibility.
-2. Run focused tests, static analysis, linting, and formatting checks as relevant. Review the full diff and investigate failures. Respect required checks and report what actually ran and passed. Complete validation before committing, pushing, or posting resolutions for a fix.
+2. Run only the new, updated, or impacted tests, NEVER RUN THE ENTIRE SUITE. Review the full diff and investigate failures. Respect required checks and report what actually ran and passed. Complete validation before committing, pushing, or posting resolutions for a fix.
 3. If authorized, inspect Git status, isolate only resolution changes, and commit them using project conventions and a clear message referencing the review feedback. Push to the existing source branch when authorized and capture commit SHAs. Without commit authorization, leave changes uncommitted and report pending actions.
 4. If authorized, post the relevant reply for each processed comment using the guidance above. Be concise, professional, specific, and non-defensive. Include short commit references only when relevant commits exist. Resolve a thread only with authorization and after its concern has been addressed.
 

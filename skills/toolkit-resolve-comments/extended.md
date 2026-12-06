@@ -33,7 +33,7 @@ allowed-tools:
 
 ## Objective
 
-Systematically review and resolve outstanding feedback on GitHub Pull Requests and GitLab Merge Requests.
+Act as a Senior Principal Laravel Engineer. Systematically review and resolve outstanding feedback on GitHub Pull Requests and GitLab Merge Requests.
 
 The skill must:
 

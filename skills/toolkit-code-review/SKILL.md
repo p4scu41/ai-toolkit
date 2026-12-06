@@ -1,8 +1,7 @@
 ---
 name: toolkit-code-review
-description: Review Laravel pull requests, merge requests, Git diffs, staged changes, commits, or implementations before merge or deployment. Report actionable correctness, security, performance, data-integrity, architecture, and test risks.
-when_to_use: >
-  Invoke when the user asks for a code review, PR/MR review, diff audit, or pre-merge check. Skip during active feature implementation, bug fixing, or general code explanation.
+description: Review Laravel PRs, MRs, commits, or local changes for actionable defects and pre-merge risks.
+when_to_use: Use for code review or diff audits. Skip during implementation, bug fixing, or code explanation.
 argument-hint: "[branch-name | PR/MR-number | PR/MR-link | commit-range]"
 allowed-tools:
   - Read
@@ -34,28 +33,28 @@ disallowed-tools:
 
 # Code Review
 
-Review as a Senior Principal Laravel Engineer. Prioritize production correctness, security, reliability, and maintainability. Keep the review read-only. Source edits, fixes, commits, and branch changes require an explicit request. Avoid destructive commands, user data changes, and disclosure of secrets or sensitive values.
+Review Laravel changes read-only. Edits, commits, and branch changes require an explicit request. Avoid destructive commands, changes to user data, and exposure of secrets or sensitive values.
 
 ## Scope
 
-Check Git context and resolve the requested target:
+Resolve the target from the request and conversation. A verified, current snapshot with the matching PR/MR identity, comparison base, head, and complete diff is enough to start review. Fetch only missing or stale fields. Refresh the diff when either comparison ref changes. For local edits, match the staged, unstaged, and untracked state as applicable.
 
 - No target: review staged and unstaged changes and relevant untracked files. Exclude untracked documentation such as TXT, Markdown, and PDF.
 - Full or abbreviated commit SHA: review that commit.
 - Branch: compare it against its parent branch.
-- URL or review number, including `#123`: identify the repository and fetch the GitHub PR or GitLab MR changes.
+- URL or review number, including `#123`: identify the repository and review the GitHub PR or GitLab MR diff.
 
 ## Workflow
 
-1. Look for a Jira key in the PR or MR title, description, comments, or branch name. Always read the ticket when you can identify the key, including its requirements and test cases. A key such as `ASAVS-1306` maps to `https://zillowgroup.atlassian.net/browse/ASAVS-1306`.
-2. Read relevant repository guidance, requirements, and documentation. Inspect changed files, surrounding code, callers, dependencies, and tests. Read relevant checklist references when available. Mention unanswered PR or MR comments that align with findings.
-3. For PRs and MRs, check CI on the reviewed head SHA before assessing the change (`gh pr checks`, `glab ci status`). Name each failing job and trace its cause or list it under Questions.
+1. Identify Jira from the title, description, comments, or branch. Reuse verified requirements and test cases when the issue is unchanged, including after a new code revision. Read Jira only for missing or stale details. An `ASAVS-1306`-style key maps to `https://zillowgroup.atlassian.net/browse/ASAVS-1306`.
+2. Apply relevant repository guidance and checklists. Inspect changed files, surrounding code, callers, dependencies, and tests. Reuse current review comments in context. Mention unanswered comments that align with findings and retain verified thread IDs if collected.
+3. Use current CI evidence for the reviewed head SHA. Call the provider (`gh pr checks`, `glab ci status`) only when that evidence is missing or stale. Name each failing job and trace its cause or list it under Questions.
 4. When given earlier findings, verify each fix first, then review the full change independently. Treat claims in descriptions, design records, ADRs, comments, and previous reviews as unverified. For each stated invariant or exception list, check every path that could contradict it.
-5. For package or library changes, identify the main consumer and read its real models, maps, and schema. Evaluate the change against its concrete tables, columns, and foreign keys.
-6. Review each component for requirements, logic, edge cases, invalid inputs, resilience, resource use, regressions, and test coverage. Check authentication, authorization, privacy, database design, query efficiency, transactions, concurrency, data integrity, API compatibility, scaling, memory use, observability, and operational readiness. Assess architecture and maintainability against project conventions and Laravel best practices.
+5. For library changes, check the main consumer's real models, maps, tables, columns, and foreign keys.
+6. Review requirements, logic, edge cases, invalid inputs, resilience, security, authentication, authorization, privacy, database design, query efficiency, transactions, concurrency, data integrity, API compatibility, scaling, memory, observability, regressions, and tests. Assess architecture, maintainability, and deployment readiness against Laravel and repository conventions.
 7. For locking, transaction, or ordering changes, list every statement during and after the guard and the locks each takes. Include foreign-key changes on referenced tables, cascades on referencing tables, triggers and rules (including event triggers), view DDL, and recursive `LOCK` on partitions and child tables. Compare the list with the declared lock set and modes.
-8. Verify each candidate against exact lines, reachable execution paths, callers, dependencies, configuration, and safeguards. Use Git history, focused source searches, targeted test inspection, and query or migration review as needed. Inspect tests without running them. Identify realistic triggering conditions, impact, and the smallest reasonable fix.
-9. Report one substantiated finding per root cause. Include existing defects only when the change exposes or materially worsens them. Security findings require a credible attack path. Omit speculation, personal preferences, trivial style or test gaps, automated-tool noise, and unrelated refactors. Flag convention violations only when verified and meaningful. Consider whether a simpler exception is justified or excessive nesting hurts maintainability. Flag missing documentation only when it creates meaningful operational or maintenance risk.
+8. Verify candidates against exact lines, reachable paths, callers, dependencies, configuration, and safeguards. Use focused searches, history, and query or migration inspection as needed. Inspect tests without running them. Identify the trigger, impact, and smallest reasonable fix.
+9. Report one substantiated finding per cause. Include existing defects exposed or materially worsened by the change. Require a credible attack path for security findings. Omit speculation, preferences, tool noise, trivial gaps, and unrelated refactors. Flag convention or documentation gaps with material impact.
 
 ## Severity
 
@@ -68,7 +67,7 @@ Assign one level based on real-world impact, likelihood, exploitability, and aff
 
 ## Final Report
 
-Use the exact headings and field labels below. Lead with findings in descending severity. Use concise, matter-of-fact prose and specify the inputs, environments, or conditions that trigger each issue. Avoid claiming the code is guaranteed defect-free or secure.
+Use the exact headings and labels below. Order findings by descending severity and state triggering conditions. Avoid guarantees about correctness or security.
 
 ```markdown
 # Code Review Summary

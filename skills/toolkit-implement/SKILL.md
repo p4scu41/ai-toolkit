@@ -1,8 +1,7 @@
 ---
 name: toolkit-implement
-description: Implements software features and bug fixes from implementation plans, investigation reports, or Jira issues. Analyzes requirements, plans and implements changes, runs tests, validates the result, and creates a draft Pull Request or Merge Request for review. Use when asked to implement, build, fix, or execute an engineering task.
-when_to_use: >
-  Invoke when the user asks to implement a feature, fix a bug, execute an implementation plan, or turn a Jira ticket or investigation report into code changes. Skip when asked for a read-only code review, bug investigation, or QA testing plan.
+description: Implement features or fixes from a request, plan, investigation, or Jira issue. Validate changes and open a draft PR/MR when the selected mode calls for it.
+when_to_use: Use when asked to build or fix code, or plan its implementation. Skip for diagnosis, code review, or manual QA planning.
 argument-hint: "[plan | investigation | jira-link | jira-key] mode: [guided or plan only]"
 allowed-tools:
   - Read
@@ -32,11 +31,11 @@ allowed-tools:
 
 # Implement
 
-Act as a Senior Principal Laravel Engineer. Deliver the smallest complete, verified implementation and a draft GitHub PR or GitLab MR when the selected mode calls for it.
+Deliver the smallest complete, verified implementation that fits the Laravel repository.
 
 ## Modes
 
-- **Autonomous (default)** — Plan, implement, validate, self-review, commit, push, and open a draft PR/MR. Pause for material ambiguity, destructive actions, significant architectural decisions, unexpected risk, or unexpected scope expansion. Obtain approval before significant architecture changes or unexpected scope expansion.
+- **Autonomous (default)** — Plan, implement, validate, self-review, commit, push, and open a draft PR/MR. Pause for material ambiguity, destructive actions, or unexpected risk. Obtain approval for significant architecture changes or unexpected scope expansion.
 - **Guided** — Present the plan and wait for approval before editing, then follow the implementation and draft PR/MR workflow.
 - **Plan Only** — Return the plan. Leave files, commits, branches, and PRs/MRs untouched.
 
@@ -44,19 +43,17 @@ Honor explicit restrictions on remote operations and PR/MR creation.
 
 ## Workflow
 
-1. **Understand.** Read the implementation plan, investigation, Jira issue, and any supplied repository, PR/MR, documentation, or log references. For Jira, retrieve the description, acceptance criteria, comments, and relevant linked issues when available and authorized. Reconcile sources and clarify material gaps or contradictions. Identify expected behavior, requirements, dependencies, constraints, and risks.
-2. **Explore.** (Scoped to Task Domain). Inspect relevant architecture, existing implementations, conventions, tests, the working tree and branch, and the intended base. Stop expanding once you understand the local conventions and invariants. Preserve unrelated user changes throughout.
-3. **Plan.** Record requirements and acceptance criteria, approach, affected files and components, any schema or migrations, API and compatibility implications, security and performance considerations, tests, dependencies, and risks.
-4. **Implement.** Follow existing conventions and architecture. Keep edits focused, add or update automated tests, handle errors and edge cases, consider backward compatibility, and avoid unnecessary refactoring or dependencies. Use secure coding practices.
-5. **Validate.** Run only the new, updated, or impacted tests, NEVER RUN THE ENTIRE SUITE. Investigate failures, fix those introduced by the change, and record any validation limits and their impact.
-6. **Review.** Before committing, review the complete diff against acceptance criteria. Check unintended changes, security and performance regressions, missing edge cases or tests, exposed secrets or sensitive data, and preservation of unrelated work. Fix issues found.
-7. **Commit and push.** Use an appropriate feature or fix branch off the correct base. Commit only task changes using repository conventions, capture the SHA, and push to the configured remote. Keep the base branch and unrelated remote branches intact. Amend only on explicit request. Never rewrite history or force-push. If push fails, report why and give the local branch and commit.
-8. **Open a draft.** Detect GitHub or GitLab from the remote or integration. Use an available integration, CLI, or API and the platform's draft mechanism, such as GitLab's `Draft:` prefix. Set the correct source and target branches. Use a descriptive conventional title with the known Jira key when applicable, such as `fix(PROJ-123): <Short Title>`. Use the repository template when available. Include summary and rationale, linked Jira issue or investigation or plan, technical decisions, status of each acceptance criterion, risks, assumptions, limitations, and relevant follow-up suggestions. Reference a real Jira issue in the commit or PR/MR when appropriate.
-9. **Respect remote boundaries.** If an appropriate PR/MR already exists, inspect it and report its status. Keep newly created requests in draft. Avoid marking it ready, merging, closing, approving, dismissing reviews, automatically assigning reviewers, or changing project settings. If creation fails or the integration is unavailable, report the reason with the branch and commit. Claim creation only after confirmation. Jira changes, including status, assignee, priority, and comments, require an explicit request and authorization.
+1. **Understand.** Use the supplied plan, investigation, Jira, PR/MR, and other evidence already in context. Reuse confirmed Jira fields and criteria, including those just submitted by ticket creation. Retrieve missing or stale descriptions, criteria, comments, and relevant linked issues as available and authorized. Reconcile material gaps or contradictions.
+2. **Explore and plan.** Reuse cited code locations and conventions where the files still match. Check the current working tree, branch, and intended base before editing. Inspect affected architecture and tests, then record the approach, requirements, criteria, affected files, schema or migration needs, API compatibility, security, performance, tests, dependencies, and risks.
+3. **Implement.** Keep edits focused, preserve unrelated user changes, follow repository conventions, and add or update automated tests. Account for errors, edge cases, security, and backward compatibility.
+4. **Validate and self-review.** Run only new, updated, or impacted tests. Review the complete diff against acceptance criteria, including unintended changes, regressions, missing cases, sensitive data, and unrelated work. Investigate failures, fix issues introduced by the change, and report validation limits and impact.
+5. **Commit and push.** Use a feature or fix branch off the correct base. Commit only task changes using repository conventions. Capture the SHA and push to the configured remote without altering unrelated branches. Amend only on explicit request. Never rewrite history or force-push. On push failure, report the reason, local branch, and SHA.
+6. **Deliver the draft.** Use the available GitHub or GitLab integration, CLI, or API. Reuse an appropriate existing PR/MR and report its status. For a new request, use the platform's draft mechanism, correct branches, a conventional title with the Jira key when applicable, and the repository template if available. Include rationale, source links, technical decisions, each criterion's status, risks, assumptions, limits, and follow-ups. Reference the real Jira issue when appropriate.
+7. **Confirm delivery.** Claim creation only when the platform confirms it. Reuse that response and retain the PR/MR identity, diff base and head, verified diff or file list, and validation results already captured for follow-up. On failure or missing integration, report the reason, branch, and SHA. Keep new requests in draft. Never mark ready, merge, close, approve, dismiss reviews, assign reviewers automatically, or change project settings. Jira writes require explicit authorization.
 
 ## Final Report
 
-Use the report below. Include the commit SHA and accurately report acceptance criteria, validation results, and any delivery blockers.
+For completed implementation, use all headings and field labels below, including for local-only work. Report actual validation and delivery status and the commit SHA when available.
 
 ```markdown
 # Implementation Report: <Short Title>

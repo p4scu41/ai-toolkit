@@ -1,16 +1,7 @@
 ---
 name: toolkit-testing-plan
-description: >
-  Generate a detailed, risk-based QA testing plan and structured test cases from current
-  implementation context (such as `toolkit-implement` output), git diffs, branches, GitHub
-  Pull Requests, or GitLab Merge Requests. Identifies required environment configuration,
-  test data setup, happy-path flows, edge cases, and regression checks. Use when asked to
-  create a test plan, QA checklist, or verification steps for code changes. Do NOT invoke
-  when asked to perform a code review, write automated unit tests, or fix bugs.
-when_to_use: >
-  Invoke when the user asks for a testing plan, QA plan, manual verification steps, or test
-  cases after implementing changes or for a PR, MR, or branch. Skip when asked to review
-  code or write automated test files.
+description: Create risk-based manual QA plans, checklists, and test cases from investigation findings or scoped code changes. Cover setup, permissions, and regressions.
+when_to_use: Use for manual verification. Skip for code review, automated tests, or implementation.
 argument-hint: "[branch-name | PR/MR-number | PR/MR-link | Jira-key]"
 allowed-tools:
   - Read
@@ -40,11 +31,11 @@ disallowed-tools:
 
 # QA Testing Plan Generator
 
-Act as a Senior Principal Software & QA Engineer. Produce a reproducible manual QA plan based on actual changes, permissions, and acceptance criteria. Keep the workflow read-only. File edits, destructive commands, and posting to GitHub, GitLab, or Jira require an explicit request.
+Produce a reproducible manual QA plan. Keep the workflow read-only. Edits, destructive commands, and posting require an explicit request.
 
-1. **Confirm scope.** Start with `$ARGUMENTS` and conversation context, including toolkit-implement output, recent edits, Jira criteria, and implementation notes. Account for all changed files, endpoints, migrations, and configuration. Reuse verified PR/MR and Jira details. Fetch only missing context using `git remote -v`, `gh pr view`, `glab mr view`, or read-only Jira tools as appropriate.
-2. **Find prerequisites.** Limit source inspection to changed files and their direct callers and policies. Identify required environments, config and flag states, personas, roles, tenant types, auth scopes, seeded records and account states, workers, migrations, cache clears, and external mocks.
-3. **Design cases.** Cover core flows against acceptance criteria, unauthorized or wrong-role and cross-tenant access, validation and failure cases, and regressions or compatibility for shared paths and API consumers. Consider boundaries, empty or null values, duplicates, invalid payloads, and external failures. Expand permission coverage for policy, middleware, or query changes. Scale coverage to risk and omit categories that do not apply. Use existing features and controls, exact inputs or payloads, concrete steps, and observable outcomes a tester can verify.
+1. **Confirm scope.** Start with `$ARGUMENTS` and conversation context. For a proposed fix without an implementation target, derive cases from the investigation, preserve its evidence links, and label assumptions. Open investigation sources only for facts needed to write the cases. For code changes, reuse verified PR/MR details, diff or changed files, Jira criteria, and implementation notes. Refresh the diff when the base, head, or relevant working-tree state changes. Reuse PR/MR identity and Jira criteria while they remain current. Fetch only missing or stale fields needed to account for changed files, endpoints, migrations, and config. Consult CI or review threads only when requested or when they resolve a specific QA gap.
+2. **Find prerequisites.** When reviewing code changes, inspect changed files and direct callers or policies for missing setup details. Identify environments, flags and config, roles and tenants, scopes, seeded data, account states, workers, migrations, cache clears, and external mocks as applicable.
+3. **Design cases.** Describe what the change actually does and use the acceptance criteria for expected outcomes. Flag visible mismatches as cases likely to fail. Cover core criteria, authorization and tenant boundaries, validation and failure cases, and regressions for shared paths or API consumers. Consider empty, null, or boundary values, duplicates, invalid payloads, and dependency failures. Expand permission cases for policy, middleware, or query changes. Use actual controls, exact inputs, reproducible steps, and observable outcomes. Scale coverage to risk.
 4. **Deliver the plan.** Use the template below and omit inapplicable sections.
 
 ```markdown

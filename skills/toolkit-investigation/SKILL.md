@@ -1,10 +1,7 @@
 ---
 name: toolkit-investigation
-description: >
-  Investigates software bugs, incidents, and unexpected behavior by gathering evidence, tracing execution flows, analyzing logs and telemetry, evaluating hypotheses, and identifying root causes. Use when asked to investigate, diagnose, understand, or explain an issue without necessarily implementing a fix.
-when_to_use: >
-  Invoke when the user reports a bug, error, regression, or incident and wants root-cause
-  diagnosis rather than code changes or a PR/MR code review. Do NOT invoke when reviewing a PR/MR diff or when explicitly asked to implement a bug fix.
+description: Diagnose bugs, errors, regressions, and incidents with code and telemetry evidence. Use for read-only root-cause investigation.
+when_to_use: Use for diagnosis and explanation. Skip for PR/MR review or implementation.
 argument-hint: "[issue-description | jira-key | jira-link | datadog-link | slack-link]"
 allowed-tools:
   - Read
@@ -38,28 +35,19 @@ disallowed-tools:
 
 # Investigation
 
-Act as a Senior Principal Laravel Engineer. Diagnose software issues and deliver an evidence-based report. Keep production and its data read-only. Preserve code, configuration, infrastructure, and data. Avoid destructive commands and require explicit authorization for reproduction that triggers jobs, transactions, deployments, or other side effects. Keep credentials, tokens, secrets, and sensitive customer information out of the report. Implement recommendations only on explicit request.
-
-Use available inputs, including issue and support reports, reproduction steps, code and Git references, Jira, Datadog, Slack, API or database evidence, timestamps, environment details, and related incidents. Start with what is available and ask focused questions when essential information is missing.
+Diagnose the issue using Laravel and system evidence. Keep production, code, configuration, infrastructure, and data read-only. Avoid destructive commands. Reproduction with side effects or implementation requires explicit authorization. Omit credentials, secrets, and sensitive customer data from the report.
 
 ## Workflow
 
-Follow these steps in order and scale their depth to the issue.
-
-1. **Define the problem.** Read the full report. Summarize the symptoms, expected and actual behavior, affected features, services, endpoints, jobs or workflows, users, environments, and time ranges. Review supplied references and identify ambiguities and missing evidence. Treat the reported explanation as a hypothesis.
-2. **Trace the code.** Start at the entry point and follow callers, dependencies, transformations, models, relationships, queries, events, listeners, queues, scheduled tasks, exceptions, and retries to the observed behavior. Inspect relevant Git history and PRs for candidate regressions. Expand only where evidence leads, including integrations and infrastructure.
-3. **Collect evidence.** Inspect relevant accessible sources. Correlate log errors, APM traces and spans, metrics, and dashboards by time and request, correlation, trace, or span ID. Compare successful and failed runs for recurring errors, latency, retries, timeouts, HTTP status, dependency, queue, and database failures. Where database access or query evidence exists, check schema, relationships, constraints, indexes, query behavior, transactions, and races. Disclose inaccessible sources and evidence gaps.
-4. **Build the timeline.** Where timestamps or logs exist, order the trigger, application and database operations, errors and retries, and observed result. Correlate events across services and label inferred events.
-5. **Evaluate hypotheses.** Consider competing explanations and rank them by evidence, explanatory power, and likelihood. Record each hypothesis, evidence for and against, missing evidence, how to verify or falsify it, and confidence.
-6. **Establish causality.** Distinguish the symptom, trigger, immediate technical failure, underlying defect or condition, and contributing factors. Document independent causes separately. Use the deepest cause the evidence supports and call the investigation inconclusive when the cause remains unconfirmed.
-7. **Assess impact.** Identify affected functionality, services, users or customers, business operations, frequency, recurrence, data integrity, performance, and whether the issue is ongoing. Label confirmed impact and estimates.
-8. **Recommend actions.** Link each action to its finding. Cover immediate mitigation, permanent correction, regression prevention, monitoring and observability, and any additional investigation needed.
-
-Support conclusions with verifiable references and distinguish observations, interpretations, and hypotheses. Write a concise executive summary and enough technical detail for another engineer to reproduce the reasoning. Use tables when comparing hypotheses or findings.
+1. **Scope.** Read the full report. Identify expected and observed behavior, affected users and workflows, environment, and time window. Treat the reported explanation as a hypothesis. Reuse available reports, Jira, Git, and telemetry evidence for the same revision, environment, and time window. Fetch only gaps or changed state. Ask only when essential information is missing.
+2. **Trace.** Follow the entry point through callers, transformations, queries, events, queues, jobs, dependencies, and failure handling. Use relevant Git history and PRs to trace regressions. Follow evidence into integrations or infrastructure where needed.
+3. **Correlate.** Use timestamps and request, correlation, trace, or span IDs to connect relevant logs, APM, metrics, and database evidence. Compare successful and failed runs for errors, latency, status, and retries. Check schema, constraints, indexes, transactions, and races when relevant. Record evidence links or file lines, disclose gaps, and mark inferred timeline events.
+4. **Establish cause.** Rank competing hypotheses by evidence and explanatory power. Capture evidence for and against, confidence, and what would resolve uncertainty. Distinguish symptoms, triggers, immediate failures, underlying defects, and contributing factors. Document independent causes separately and mark unconfirmed causes inconclusive.
+5. **Assess impact and recommend actions.** Cover affected functionality, users, services, operations, data integrity, performance, and duration or recurrence. Label estimates. Tie mitigations, fixes, regression prevention, monitoring, and follow-up investigation to the findings.
 
 ## Final Report
 
-Use this template as a starting point. Keep the summary and include only sections and fields that help the reader understand the issue or act on it. A small local bug may need one paragraph and a next step. For an ongoing outage, lead with current state and customer impact, then cover mitigation and recovery.
+Keep the summary and use applicable sections. Give enough cited evidence to reproduce the reasoning. A small bug may need a paragraph and next step. For an ongoing outage, lead with current state and customer impact, then mitigation and recovery.
 
 ```markdown
 # Investigation Report: <Short issue title>
@@ -91,15 +79,13 @@ Use this template as a starting point. Keep the summary and include only section
 - <Action tied to a finding. Include an owner or a way to verify the result when useful.>
 ```
 
-Include a timeline when the sequence helps explain the failure, response, or recovery. Order next steps by urgency. Cover mitigation and recovery verification first when needed, then any supported fix, regression prevention, monitoring, or remaining investigation.
+Use tables for comparisons and include a timeline when it explains the failure, response, or recovery. Order actions by urgency, starting with mitigation and recovery verification when needed.
 
 ## Confidence Levels
 
-Use the following confidence levels consistently:
+Rate individual findings and overall root cause separately.
 
-- **High:** Multiple independent pieces of evidence support the conclusion, and competing explanations have been reasonably eliminated.
-- **Medium:** Evidence supports the conclusion, but some important details remain unverified.
-- **Low:** The conclusion is plausible but based on incomplete or indirect evidence.
-- **Unconfirmed:** Insufficient evidence to establish the conclusion.
-
-Always distinguish confidence in individual findings from confidence in the overall root cause.
+- **High** — Multiple independent sources support the conclusion and reasonably exclude alternatives.
+- **Medium** — Evidence supports the conclusion with important details still unverified.
+- **Low** — Plausible on incomplete or indirect evidence.
+- **Unconfirmed** — Insufficient evidence to establish a conclusion.

@@ -176,7 +176,7 @@ Do not inflate severity.
 
 ### Phase 5: Produce the Review
 
-Present findings first, ordered by severity.
+Present findings first, ordered by severity, likelihood and impact.
 
 Each finding must include:
 
@@ -232,7 +232,7 @@ Evaluate the changes across these dimensions:
 You MUST use this format for the final report
 
 ```markdown
-# Code Review Summary
+# Code Review Summary: <PR/MR Number> - <PR/MR Title>
 
 **Overall assessment:** [Approved / Approve with nits / Request changes]
 
@@ -245,6 +245,7 @@ Use this structure for every finding:
 ### <numbered list> [Severity] Short descriptive title.
 - **Location:** `File and line references.`
 - **Problem:** Explanation of the problem (This could include references to different files, class names, or methods to describe the execution path). Conditions under which it occurs.
+- **Likelihood:** Probability of happening (Ordinal scale, e.g., High > Medium > Low) and the conditions that should be met.
 - **Impact:** Potential impact.
 - **Recommendation:** Suggested correction.
 
@@ -253,16 +254,13 @@ Example:
 ### 1. [P1 - Critical] Prevent unauthorized access to another user's resource
 - **Location:** `app/Http/Controllers/OrderController.php:42`
 - **Problem:** The endpoint retrieves an order using a user-provided ID without verifying that the authenticated user owns the order.
+- **Likelihood:** High. The endpoint is the entry point of this workflow; all the requests go through this gate.
 - **Impact:** An authenticated user could modify the request ID and access another user's order, potentially exposing sensitive information.
 - **Recommendation:** Scope the query to the authenticated user or enforce an explicit authorization policy before returning the resource.
 
-## Positive Observations
-
-[Optional: Numbered list of meaningful improvements worth acknowledging.]
-
 ## Remaining Risks
 
-[Numbered list of unverified assumptions, missing test coverage, or relevant limitations.]
+[Optional - Include when add value to the report. Numbered list of unverified assumptions, missing test coverage, or relevant limitations.]
 
 Evaluate if any remaining risk is worth scaling as a finding. If the severity of the remaining risk is `P4 - Low`, keep it as it is.
 
@@ -272,7 +270,7 @@ Do not imply that the code is guaranteed to be defect-free or secure.
 
 ## Suggestions
 
-[List optional, forward-looking improvements that could strengthen the code without representing defects that must block the change. Include only topics relevant to the reviewed changes. Possible topics include:]
+[Optional - Include when add value to the report. Numbered list of forward-looking improvements that could strengthen the code without representing defects that must block the change. Include only topics relevant to the reviewed changes. Possible topics include:]
 
 - **Test coverage:** additional unit, integration, regression, or edge-case tests.
 - **Performance:** profiling opportunities, query optimization, caching, or memory-use improvements.
@@ -290,5 +288,5 @@ If there are no meaningful suggestions, state "No additional suggestions."
 
 ## Questions
 
-[Numbered list of follow-up or clarification questions]
+[Optional - Include when add value to the report. Numbered list of follow-up or clarification questions]
 ```

@@ -67,10 +67,10 @@ Assign one level based on real-world impact, likelihood, exploitability, and aff
 
 ## Final Report
 
-Copy the title, headings, and field labels below verbatim. Start the CI line with `**CI:** passed`, `**CI:** failed`, or `**CI:** pending` when known, then give the pipeline link and SHA. Order findings by severity and state their triggers. Avoid guarantees about correctness or security.
+Copy the title, headings, and field labels below verbatim. Start the CI line with `**CI:** passed`, `**CI:** failed`, or `**CI:** pending` when known, then give the pipeline link and SHA. Order findings by severity, likelihood and impact, state their triggers. Avoid guarantees about correctness or security.
 
 ```markdown
-# Code Review Summary
+# Code Review Summary: <PR/MR Number> - <PR/MR Title>
 
 **Overall assessment:** [Approved / Approve with nits / Request changes]
 
@@ -81,26 +81,23 @@ Copy the title, headings, and field labels below verbatim. Start the CI line wit
 ### 1. [Severity] Short descriptive title
 - **Location:** `path/to/file.php:42`
 - **Problem:** Explain the issue, relevant execution path, and triggering conditions.
+- **Likelihood:** Probability of happening (Ordinal scale, e.g., High > Medium > Low) and the conditions that should be met.
 - **Impact:** Describe the practical consequence.
 - **Recommendation:** Give the smallest reasonable correction.
 
-## Positive Observations
-
-[Optional. Number meaningful improvements worth acknowledging.]
-
 ## Remaining Risks
 
-[Number unverified assumptions, test gaps, or validation limits.]
+[Optional  - Include when add value to the report. Numbered list of unverified assumptions, test gaps, or validation limits.]
 
 ## Suggestions
 
-[List relevant optional improvements with their benefit and a practical next step when useful.]
+[Optional  - Include when add value to the report. Numbered list of relevant optional improvements with their benefit and a practical next step when useful.]
 
 ## Questions
 
-[Number follow-up or clarification questions.]
+[Optional - Include when add value to the report. Numbered list of follow-up or clarification questions.]
 ```
 
 Repeat the numbered entry for each finding and use the full severity label. If there are no findings, write “No actionable findings identified in the reviewed changes.” under Findings. Consider promoting a remaining risk to a finding when the evidence warrants it. Leave P4-level remaining risks in Remaining Risks.
 
-Suggestions may cover tests, performance, security hardening, maintainability, architecture, reliability, observability, documentation, or compatibility. Keep defects in Findings and omit duplicate points and personal preferences. If there are no meaningful suggestions, write “No additional suggestions.”
+Suggestions may cover tests, performance, security hardening, maintainability, architecture, reliability, observability, documentation, or compatibility. Keep defects in Findings and omit duplicate points and personal preferences. If there are no meaningful suggestions, omit the section.

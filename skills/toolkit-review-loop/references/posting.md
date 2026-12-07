@@ -1,6 +1,6 @@
 # Posting a review
 
-You, not the Codex agent, post the review. The agent's verdict is advice only: the rule below decides.
+You, not the review agent, post the review. The agent's verdict is advice only: the rule below decides.
 
 ## The rule
 
@@ -37,7 +37,7 @@ Use the toolkit-code-review finding format without Location, since the comment s
 - **Recommendation:** The smallest reasonable fix, and the test that would catch it.
 ```
 
-## Submitting
+## Submitting on GitHub
 
 Build the payload with `jq` or Python, so quotes and newlines stay valid JSON, and post it in one call:
 
@@ -52,3 +52,28 @@ jq -n --arg c "$HEAD_SHA" --arg b "$BODY" --argjson comments "$COMMENTS_JSON" \
 If you learn after posting that another PR or ticket covers a blocking finding, ask the user, then reply on that finding's inline thread (`gh api -X POST repos/<owner/repo>/pulls/<n>/comments/<comment-id>/replies -f body=...`) naming the PR or ticket. For a finding in the body, add a PR comment instead. Keep Request changes while other blocking findings remain.
 
 Before you post, confirm the head still matches the reviewed SHA (`gh pr view <n> --json headRefOid`). If it moved, the next CHANGED event will start a re-review, so don't post a stale verdict.
+
+## Submitting on GitLab
+
+GitLab has no single review call, so post in pieces. `<project>` is the URL-encoded path, for example `vendor-platform%2Fphp-archetype%2Feloquent-compatibility`.
+
+1. Confirm the head still matches the reviewed SHA, and read the diff refs:
+   ```bash
+   glab api projects/<project>/merge_requests/<n> | jq '{sha, diff_refs}'
+   ```
+2. For each blocking finding, open a diff discussion on its new-side line. Build the JSON with `jq`:
+   ```bash
+   jq -n --arg body "$BODY" --arg path "$FILE" --argjson line "$LINE" --argjson r "$DIFF_REFS" \
+     '{body:$body, position:{position_type:"text", base_sha:$r.base_sha, start_sha:$r.start_sha,
+       head_sha:$r.head_sha, old_path:$path, new_path:$path, new_line:$line}}' \
+   | glab api -X POST projects/<project>/merge_requests/<n>/discussions --input -
+   ```
+3. Post the overview as a note: `glab mr note <n> -m "$OVERVIEW"`.
+4. The verdict:
+   - **Approve:** `glab mr approve <n>`.
+   - **Request changes:** start the overview with "Changes requested", and do not approve. If you approved an earlier head, run `glab mr revoke <n>`. The REST API offers no request-changes state, so tell the user it shows as unresolved threads, not a formal "Changes requested".
+
+Replies to an existing discussion go to `projects/<project>/merge_requests/<n>/discussions/<discussion-id>/notes` with `-f body=...`.
+
+After every GitLab post, make sure `.rereviewed` has `<n> <sha>`: the watcher uses it as the MR's baseline.
+

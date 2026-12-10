@@ -67,7 +67,7 @@ Never force-push, rewrite history, merge or close the PR/MR, dismiss reviews or 
 
 ## Final Report
 
-Copy the literal title prefix `# Resolve Comments Report:`, all four numbered headings, and the field labels below verbatim, including for triage-only requests. Begin each thread with `1. **Thread:**` using the appropriate number. Give each platform thread one numbered entry. For multiple comments, repeat `Comment` and its nested fields within that entry. Put the reply status in the `Reply` value and record the actual thread state. Use Summary for counts and overall outcome, and Remaining Work for pending actions.
+Copy the literal title prefix `# Resolve Comments Report:`, all four numbered headings, and the field labels below verbatim, including for triage-only requests. Give each platform thread one numbered entry and repeat the linked Comment block for each in-scope comment within that thread. Use the platform's direct thread and comment permalinks. If a permalink is unavailable, use the known ID or say the link is unavailable. Start each Reply with `Proposed -` or `Posted -` as appropriate. Use Summary for counts and overall outcome, and Remaining Work for pending actions.
 
 ```markdown
 # Resolve Comments Report: <PR/MR Number> Title (From `<Source Branch>` to `<Target Branch>`)
@@ -83,7 +83,7 @@ Summarize the review feedback and overall resolution outcome.
      - **Reviewer:** <Name>
      - **Classification:** <Decision and evidence>
      - **Comment:** <Feedback>
-     - **Reply:** <Proposed or Posted> — <Reply text>
+     - **Reply:** <Proposed or Posted> - <Reply text>
 
 ## 3. Remaining Work
 
@@ -98,6 +98,6 @@ The report must accurately reflect actual repository and hosting-platform operat
 
 ## Save the report
 
-Use the current project's Git root, or the workspace root for a non-Git project. Save a new Markdown file in `.context/resolve-comments/`, creating the directory if needed. Use `YYMMDD-HHMM_[TICKET-ID]_[PR-N or MR-N]_short-title.md` with the current local date and time. Omit unknown identifiers and their separators. Use a confirmed issue-tracker key for the ticket segment. Put other references, such as an incident ID, in the title if useful. Use `PR-N` or `MR-N` for the change number and keep the title lowercase and hyphenated. If the name already exists, append `-2`, `-3`, and so on to the title. Confirm the file exists and link to it in chat. If the write is blocked, deliver the report in chat and report the blocker. Keep the file out of commits and external posts.
+Use the current project's Git root, or the workspace root for a non-Git project. Save a new Markdown file in `.context/resolve-comments/`, creating the directory if needed. Join the current local `YYMMDD-HHMM`, confirmed ticket key if known, `PR-N` or `MR-N` if known, and short title with underscores, then add `.md`. Examples are `261210-0930_ASAVS-123_PR-42_review-approval.md` and `261210-0930_review-approval.md`. Write identifier segments without brackets; skip missing segments entirely. Use a confirmed issue-tracker key for the ticket segment. Put other references, such as an incident ID, in the title if useful. Use `PR-N` or `MR-N` for the change number and keep the title lowercase and hyphenated. If the name already exists, append `-2`, `-3`, and so on to the title. Verify the file exists, then use its exact saved path as the Markdown link destination in chat. If the write is blocked, deliver the report in chat and report the blocker. Keep the file out of commits and external posts.
 
 Save the full report in Markdown. Derive the filename from evidence already gathered, including the issue key in verified PR or MR metadata when present. Give a brief outcome and the file link in chat. A triage or approval preview can be saved before permission to edit source or post replies.

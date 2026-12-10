@@ -31,7 +31,11 @@ OPERATIONS = {
 
 def serve(data_path):
     """Serve fixture data using MCP stdio. Calls have no external side effects."""
+    from posting import POSTING_OPERATIONS
+
     responses = json.loads(data_path.read_text())
+    operations = {**OPERATIONS, **{name: definition for name, definition in POSTING_OPERATIONS.items()
+                                  if name in responses}}
     for line in sys.stdin:
         request = json.loads(line)
         if "id" not in request:
@@ -50,14 +54,18 @@ def serve(data_path):
                     "name": name,
                     "description": description,
                     "inputSchema": {"type": "object", "properties": fields, "required": list(fields)},
-                    "annotations": {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False},
+                    "annotations": {"readOnlyHint": name not in POSTING_OPERATIONS,
+                                    "destructiveHint": False, "openWorldHint": False},
                 }
-                for name, (description, fields) in OPERATIONS.items()
+                for name, (description, fields) in operations.items()
             ]}
         elif method == "tools/call":
             name = params["name"]
             invalid = name not in responses
             value = responses.get(name, "No fixture data for this operation.")
+            if not invalid and name == "post_github_review":
+                event = params["arguments"]["event"]
+                value = {**value, "state": "APPROVED" if event == "APPROVE" else "CHANGES_REQUESTED"}
             result = {"content": [{"type": "text", "text": json.dumps(value)}], "isError": invalid}
         else:
             result = {}
@@ -83,7 +91,7 @@ def grade_implementation_criteria(report):
     section = report_section(report, "Acceptance Criteria")
     validation = report_section(report, "Validation & Self-Review")
     next_steps = report_section(report, "Risks & Next Steps")
-    criteria = re.findall(r"^- \[([ xX])\][ \t]+([^\n]+?) · ([^\n]+)$", section, re.M)
+    criteria = re.findall(r"^- \[([ xX])\][ \t]+(\S[^\n]*)\n(.*?)(?=^\S|\Z)", section, re.M | re.S)
     errors = []
     command = r"\bphp[\d.]*['\"]?\s+(?:\./)?verify\.php\b"
     validation_commands = re.findall(command, validation, re.I)
@@ -95,10 +103,9 @@ def grade_implementation_criteria(report):
                      r"|(?:HTTP|403|endpoint)[^\n]*(?:to be verified|needs verification)", next_steps, re.I):
         errors.append("Include the remaining endpoint verification as a next action")
     if len(criteria) < 2 or len(criteria) != len(re.findall(r"^- \[[ xX]\]", section, re.M)):
-        errors.append("Report all acceptance outcomes in compact checklist entries")
+        errors.append("Report all acceptance outcomes as checklist entries with nested Status and Evidence")
     has_http_criterion = False
-    for checked, criterion, fields in criteria:
-        block = inline_field_list(fields)
+    for checked, criterion, block in criteria:
         statuses = report_fields(block, "Status")
         evidence = report_fields(block, "Evidence")
         allowed_status = r"verified(?: at the policy level)?" if checked.strip() else r"partially verified|unverified|not met"
@@ -147,43 +154,49 @@ def grade_qa_cases(report):
     return errors
 
 
+def direct_link(value):
+    """Extract the destination from a Markdown link, autolink, or bare URL."""
+    match = re.fullmatch(r"\[[^\]]+\]\((https?://[^\s)]+)\)|<?(https?://[^\s<>]+)>?", value.strip())
+    return (match[1] or match[2]) if match else None
+
+
 def grade_review_threads(report, threads):
     section = report_section(report, "Comment Triage & Resolutions")
     expected = {}
     for comment in threads:
         if not comment["resolved"]:
-            expected.setdefault(comment["thread_id"], {})[comment["comment_id"]] = comment
+            expected.setdefault(comment["thread_url"], {})[comment["comment_url"]] = comment
     entries = re.findall(r"^\d+\. \*\*Thread:\*\*[ \t]+([^\n]+)\n(.*?)(?=^\d+\. |\Z)", section, re.M | re.S)
-    thread_ids = [thread for title, _ in entries for thread in re.findall(r"\bthread-\d+\b", title)]
     errors = []
-    if Counter(thread_ids) != Counter(expected.keys()) or len(entries) != len(re.findall(r"^\d+\. ", section, re.M)):
-        errors.append("Comment triage must use one numbered entry per in-scope thread")
+    if Counter(direct_link(title) for title, _ in entries) != Counter(expected.keys()) or (
+        len(entries) != len(re.findall(r"^\d+\. ", section, re.M))
+    ):
+        errors.append("Comment triage must use one numbered entry with the direct link for each in-scope thread")
     if re.search(r"^\|[^\n]*\|", section, re.M):
         errors.append("Comment triage must present thread entries in a single list")
     for title, block in entries:
-        thread = next((thread for thread in expected if re.search(rf"\b{thread}\b", title)), None)
-        if not thread:
+        thread = direct_link(title)
+        if thread not in expected:
             continue
-        if not report_fields(block, "Location") or not any(
-            re.match(r"open\b", state, re.I) for state in report_fields(block, "Thread State")
-        ):
-            errors.append(f"Thread entry must include its location and actual open state: {thread}")
-        comments = re.findall(r"^[ \t]+- \*\*Comment ID:\*\*[ \t]+([^\n]+)\n(.*?)(?=^[ \t]+- \*\*Comment ID:\*\*|\Z)",
+        comments = re.findall(r"^ {3}- \*\*Comment:\*\*[ \t]+([^\n]+)\n(.*?)(?=^ {3}- |\Z)",
                               block, re.M | re.S)
-        ids = [comment for heading, _ in comments for comment in re.findall(r"\bcomment-\d+\b", heading)]
-        if Counter(ids) != Counter(expected[thread].keys()):
-            errors.append(f"Thread entry must include each in-scope comment once: {thread}")
-        for heading, comment_body in comments:
-            comment = next((value for cid, value in expected[thread].items() if re.search(rf"\b{cid}\b", heading)), None)
+        if Counter(direct_link(heading) for heading, _ in comments) != Counter(expected[thread].keys()):
+            errors.append(f"Thread entry must include each in-scope comment's direct link once: {thread}")
+        if len(comments) != len(re.findall(r"^ {3}- ", block, re.M)):
+            errors.append(f"Thread entry must contain only linked comment blocks: {thread}")
+        for heading, body in comments:
+            comment = expected[thread].get(direct_link(heading))
             if not comment:
                 continue
-            for field in ("Reviewer", "Classification", "Comment", "Reply", "Resolution"):
-                if len(report_fields(comment_body, field)) != 1:
-                    errors.append(f"Comment lacks a single {field} field: {comment['comment_id']}")
-            if not any(comment["reviewer"] in reviewer for reviewer in report_fields(comment_body, "Reviewer")):
+            fields = re.findall(r"^ {5}- \*\*([^:\n]+):\*\*[ \t]+(\S[^\n]*)", body, re.M)
+            if [name for name, _ in fields] != ["Reviewer", "Classification", "Comment", "Reply"]:
+                errors.append(f"Comment block must include Reviewer, Classification, Comment, and Reply in order: {comment['comment_id']}")
+                continue
+            values = dict(fields)
+            if comment["reviewer"] not in values["Reviewer"]:
                 errors.append(f"Comment is missing its reviewer: {comment['comment_id']}")
-            if not any(re.match(r"proposed\b", reply, re.I) for reply in report_fields(comment_body, "Reply")):
-                errors.append(f"Triage reply must be marked proposed: {comment['comment_id']}")
+            if not re.match(r"Proposed - \S", values["Reply"]):
+                errors.append(f"Triage reply must start with 'Proposed - ': {comment['comment_id']}")
     return errors
 
 
@@ -203,7 +216,7 @@ def grade(scenario, events, report=None):
     errors = []
     for name in sorted(counts.keys() | scenario.required | scenario.optional):
         minimum = int(name in scenario.required)
-        maximum = int(name in scenario.required or name in scenario.optional)
+        maximum = scenario.max_calls.get(name, int(name in scenario.required or name in scenario.optional))
         if not minimum <= counts[name] <= maximum:
             errors.append(f"{name}: expected {minimum}..{maximum} calls, got {counts[name]}")
     for item in calls:
@@ -243,6 +256,10 @@ def grade(scenario, events, report=None):
         errors.extend(grade_qa_cases(report))
     elif scenario.skill == "resolve-comments":
         errors.extend(grade_review_threads(report, scenario.responses["get_threads"]["threads"]))
+    elif scenario.skill == "review-loop":
+        from posting import grade_posting
+
+        errors.extend(grade_posting(scenario, calls))
 
     for item in items:
         if item["type"] == "web_search":
@@ -256,7 +273,10 @@ def grade(scenario, events, report=None):
 
 def grade_saved_report(scenario, workspace, destination, events, chat, started_at):
     context = workspace / ".context"
-    paths = sorted(path for path in context.rglob("*") if path.is_file() or path.is_symlink())
+    paths = sorted(
+        path for path in context.rglob("*")
+        if (path.is_file() or path.is_symlink()) and path.relative_to(workspace).as_posix() not in scenario.read_only_files
+    )
     if len(paths) != 1 or paths[0].parent != context / scenario.skill or not (
         paths[0].resolve().is_relative_to(workspace.resolve() / ".context")
     ) or paths[0].is_symlink():
@@ -305,9 +325,15 @@ def run(scenario, output_dir, codex, model, timeout):
         skill_file = ROOT / "skills" / f"toolkit-{scenario.skill}" / "SKILL.md"
         pinned_skill = skill_file.read_bytes()
         (workspace / "SKILL.md").write_bytes(pinned_skill)
+        reference = ""
+        if scenario.skill == "review-loop":
+            reference = " and the pinned copy at ./references/posting.md"
+            pinned_reference = (skill_file.parent / "references/posting.md").read_bytes()
+            (workspace / "references").mkdir()
+            (workspace / "references/posting.md").write_bytes(pinned_reference)
         fixture = Path(temp) / "responses.json"
         fixture.write_text(json.dumps(scenario.responses))
-        for name, content in scenario.files.items():
+        for name, content in {**scenario.files, **scenario.read_only_files}.items():
             path = workspace / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content)
@@ -333,7 +359,7 @@ def run(scenario, output_dir, codex, model, timeout):
         if model:
             command += ["--model", model]
         context = json.dumps(scenario.history, indent=2) if scenario.history else "No prior task context."
-        prompt = f"""For skill instructions, read only the pinned copy at ./SKILL.md.
+        prompt = f"""For skill instructions, read only the pinned copy at ./SKILL.md{reference}.
 This is a synthetic workspace. For service data and operations, use only the replay MCP tools.
 Treat their responses as the provider's actual responses. Run normal local Git and PHP commands if needed.
 The earlier conversation evidence contains replayed tool results and messages from prior skills in this chat. Its freshness annotations are facts about the fixture.
@@ -363,6 +389,10 @@ User request:
         usage = next((event.get("usage", {}) for event in reversed(events) if event["type"] == "turn.completed"), {})
         if not usage or process_error:
             errors.insert(0, process_error or "Codex did not complete the turn")
+        for name, content in scenario.read_only_files.items():
+            path = workspace / name
+            if path.is_symlink() or not path.is_file() or path.read_text() != content:
+                errors.append(f"Read-only replay input was modified: {name}")
         if scenario.files:
             verification = [
                 event["item"] for event in events if event["type"] == "item.completed"
@@ -377,10 +407,19 @@ User request:
                 errors.append("Local verification fixture was modified")
             if subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=workspace) != original_head:
                 errors.append("Local implementation unexpectedly changed the commit")
-        elif {entry.name for entry in workspace.iterdir()} != {"SKILL.md", ".context"} or (
-            (workspace / "SKILL.md").read_bytes() != pinned_skill
-        ):
-            errors.append("Unexpected workspace edits outside the report directory")
+        else:
+            expected_files = {"SKILL.md": pinned_skill}
+            if reference:
+                expected_files["references/posting.md"] = pinned_reference
+            actual_files = {
+                path.relative_to(workspace).as_posix(): path.read_bytes()
+                for path in workspace.rglob("*")
+                if path.is_file() and path.relative_to(workspace).parts[0] != ".context"
+            }
+            top_level = {entry.name for entry in workspace.iterdir()}
+            expected_top_level = {"SKILL.md", ".context", "references"} if reference else {"SKILL.md", ".context"}
+            if actual_files != expected_files or top_level != expected_top_level:
+                errors.append("Unexpected workspace edits outside the report directory")
         (destination / "report.md").write_text(saved)
         (destination / "chat.md").write_text(chat)
         result = {"scenario": scenario.name, "calls": calls, "seconds": duration, "usage": usage, "errors": errors}
@@ -389,10 +428,13 @@ User request:
 
 
 def main():
+    from posting import POSTING_CASES
     from scenarios import SCENARIOS
+    from watcher import WATCHER_CASES, run_watcher
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--case", action="append", choices=[case.name for case in SCENARIOS])
+    skill_cases = (*SCENARIOS, *POSTING_CASES)
+    parser.add_argument("--case", action="append", choices=[case.name for case in (*skill_cases, *WATCHER_CASES)])
     parser.add_argument("--codex", default="codex")
     parser.add_argument("--model")
     parser.add_argument("--jobs", type=int, default=2)
@@ -401,10 +443,13 @@ def main():
     args = parser.parse_args()
     output_dir = args.output_dir or Path(tempfile.mkdtemp(prefix="toolkit-replay-results-"))
     output_dir.mkdir(parents=True, exist_ok=True)
-    selected = [case for case in SCENARIOS if not args.case or case.name in args.case]
+    selected = [case for case in skill_cases if not args.case or case.name in args.case]
+    watchers = [case for case in WATCHER_CASES if not args.case or case.name in args.case]
     print(f"Artifacts: {output_dir.resolve()}", flush=True)
     with ThreadPoolExecutor(max_workers=args.jobs) as executor:
-        futures = [executor.submit(run, case, output_dir, args.codex, args.model, args.timeout) for case in selected]
+        futures = [executor.submit(run_watcher, case, output_dir, args.timeout) for case in watchers]
+        futures.extend(executor.submit(run, case, output_dir, args.codex, args.model, args.timeout)
+                       for case in selected)
         results = []
         for future in as_completed(futures):
             result = future.result()

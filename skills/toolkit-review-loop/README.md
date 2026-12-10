@@ -43,53 +43,71 @@ Add `.context/` to the project's `.gitignore`, or to `.git/info/exclude`.
 
 ## Usage
 
-Start from the project's checkout. The skill detects the forge, repository and reviewer from the `origin` remote.
+Run the skill from a Git checkout or select one with `--dir`. With no options, it uses that checkout's `origin`, your authenticated forge account, and the Solo Codex agent. It checks immediately, then polls every five minutes for open, ready changes that request your review or match a saved label. If no labels are saved, new reviews start from direct review requests. It skips your own changes and watches tracked changes for updates and closures. The watcher waits five minutes after a new commit before re-reviewing it and restarts after eight quiet hours.
 
 | You say | What happens |
 |---|---|
-| `/toolkit-review-loop --labels cross-tenant` | Watches open PRs labeled `cross-tenant`, plus drafts that request your review. |
-| `/toolkit-review-loop 12711 12713` | Reviews PRs 12711 and 12713 now, then keeps watching the saved labels. |
-| `/toolkit-review-loop --labels a,b --agent claude --every 2m` | Watches two labels, reviews with the Solo `Claude` agent, and polls every 2 minutes. |
-| "Re-review 12682 with Codex" | Starts a re-review of the current head. |
-| "Report the PRs" | Lists every tracked PR with its status, labels, ticket and your last review. |
+| `/toolkit-review-loop` | Uses the defaults above and continues tracking existing reviews. |
+| `/toolkit-review-loop 12711 12713` | Checks the named PRs immediately, then watches for events. Named numbers can bypass label and review-request matching. The open, draft, and self-review checks still apply. |
+| `/toolkit-review-loop --authors alice,bob` | Adds open, ready changes by Alice or Bob, including ones with neither a watched label nor a review request. |
+| `/toolkit-review-loop --labels cross-tenant,compat --authors alice,bob` | Watches PRs or MRs by Alice or Bob, changes with either label, and direct review requests. A change only needs to match one rule. |
+| `/toolkit-review-loop --include-draft --labels cross-tenant --authors alice` | Includes Alice's drafts and ready changes, plus drafts and ready changes that match the label or request your review. |
+| `/toolkit-review-loop --labels ""` | Clears saved labels. Direct review requests and existing tracked changes still drive the loop. |
+| `/toolkit-review-loop --dir /work/backend --agent claude --every 2m` | Uses the backend checkout's origin and reviews with the Solo Claude agent. |
+| `/toolkit-review-loop --repo https://github.com/example/backend --labels api --settle 10m --hours 2` | Watches the GitHub project, waits ten minutes for commits to settle, and re-arms the watcher after two quiet hours. |
+| `/toolkit-review-loop 75 --repo https://gitlab.zgtools.net/group/subgroup/project --include-draft` | Checks MR !75 at the specified GitLab host, then watches the project with drafts enabled. |
+| `/toolkit-review-loop --repo example/backend --dir .context/backend-reviews --every 30s` | Uses the current checkout's origin host with an explicit watcher state directory. |
+| “Re-review 12682 with Codex” | Re-reviews the current head if the PR is eligible. |
+| “Report the PRs” | Lists tracked changes and changes with watched labels, including status, ticket, labels, and your last review. |
 
-From a GitLab checkout the same commands work on MRs, for example in `eloquent-compatibility`: `/toolkit-review-loop 75`.
+Use forge usernames for `--authors`. A PR or MR that matches several discovery rules triggers one review. With `--include-draft`, the same rules also discover drafts. Explicitly named changes and tracked re-reviews still follow the open, draft, and self-review checks.
 
 ## The watcher
 
-`scripts/watch-prs.sh` polls the forge and exits as soon as something happens, with one event per line. Run it in the background and start it again after each exit. Any agent or person can run it.
+`scripts/watch-prs.sh` polls the forge and exits when it emits one or more events. The skill handles the events and starts it again. The watcher can also run on its own.
 
 ```bash
-# GitHub or GitLab, detected from origin
-~/.claude/skills/toolkit-review-loop/scripts/watch-prs.sh --labels jdm-compat-pre-install,cross-tenant
+watch=skills/toolkit-review-loop/scripts/watch-prs.sh
 
-# Later runs reuse the saved labels
-~/.claude/skills/toolkit-review-loop/scripts/watch-prs.sh --every 10m
+# Infer the project and host from the checkout. Reuse saved labels.
+bash "$watch"
 
-# Another project than origin, or a self-hosted GitLab
-~/.claude/skills/toolkit-review-loop/scripts/watch-prs.sh --forge gitlab --host gitlab.example.com --repo group/project
+# Print the watcher options and event formats.
+bash "$watch" --help
+
+# Include drafts and add Alice and Bob as sources alongside labels and review requests.
+bash "$watch" --labels compat,api --authors alice,bob --include-draft --every 2m
+
+# Select a checkout and watch a different project on the same host.
+bash "$watch" --dir /work/backend --repo example/platform --settle 30s --hours 2
+
+# Target a nested GitLab project on an explicit host.
+bash "$watch" --repo https://gitlab.zgtools.net/group/subgroup/project --labels backend
 ```
 
 ### Options
 
-| Option | Default |
+| Option | Behavior |
 |---|---|
-| `--labels a,b` | The value saved in `.labels`. |
-| `--every 5m` | Poll window. Durations take `300`, `300s`, `5m` or `1h`. |
+| `--labels a,b` | Watch either label. Saves the list to `.labels`. Omit to reuse it, or pass an empty string to clear it. |
+| `--authors alice,bob` | Also watch changes by these forge usernames. Drafts require `--include-draft`. |
+| `--include-draft` | Include open drafts. Defaults to open, ready changes. |
+| `--every 5m` | Poll interval. Also accepts `--interval`. Durations accept `300`, `300s`, `5m`, or `1h`. |
 | `--settle 5m` | How old the newest commit must be before `CHANGED` fires. |
-| `--hours 8` | Exit with `WATCH TIMEOUT` after this long with no events. |
-| `--dir DIR` | Watcher state directory, `<project>/.context/reviews` by default |
-| `--forge github\|gitlab` | `github.com` is GitHub, any other host is GitLab. |
-| `--host HOST` | The `origin` host. |
-| `--repo PATH` | The `origin` path. |
-| `--reviewer LOGIN` | The logged-in `gh` or `glab` user. |
+| `--hours 8` | Quiet hours before `WATCH TIMEOUT`. The skill re-arms after this event. |
+| `--dir DIR` | A checkout root selects that checkout. A custom watcher state directory uses its enclosing checkout, or the current checkout if it is outside Git. State defaults to `<project>/.context/reviews`. Use a separate custom state directory for each target repository. |
+| `--repo URL\|PATH` | Defaults to the selected checkout's origin. A full repository URL supplies the host and path. A bare path uses the origin host. Default state for a different remote is scoped by its host and path. |
+| `--help` | Show options and events. |
+
+The skill handles explicit PR/MR numbers and `--agent NAME`. The watcher always discovers review requests for the authenticated account on the target host.
 
 ### Events
 
 | Event | Meaning |
 |---|---|
-| `NEW <n>` | An open, ready PR with a watched label that is not in `.seen`. |
-| `NEW <n> draft` | A draft PR that requests your review. |
+| `NEW <n>` | An eligible ready PR or MR with a watched label or author that is new to this loop. |
+| `NEW <n> requested` | An eligible ready PR or MR that directly requests your review. |
+| `NEW <n> draft` | An eligible draft with a watched label, watched author, or direct review request, when drafts are enabled. |
 | `CHANGED <n> <sha>` | A tracked PR has its own new commits after the last reviewed head. Merges of the default branch don't count. |
 | `MERGED <n> <state>` | A tracked PR was merged or closed. |
 | `REPORT <n> <file>` | A pending report exists and has not changed for 60 seconds. |
@@ -105,7 +123,6 @@ State files live in the watcher state directory, one entry per line. New report 
 | `.labels` | Watched labels, comma-separated. |
 | `.seen` | PR numbers being tracked. |
 | `.closed` | Merged or closed PRs already handled. |
-| `.drafts` | Draft PRs reviewed on request. |
 | `.rereviewed` | `<n> <sha>`: the last reviewed head per PR. |
 | `.pending` | `<report-file> <n>`: reports to wait for. |
 | `.awaitci` | `<n> <sha> <report-file> <job>\|<job>`: approvals waiting on the PR's own test jobs. |
@@ -121,14 +138,14 @@ Example `.awaitci` line:
 | Report holds | Verdict |
 |---|---|
 | A P1 at any likelihood | Request changes, with an inline comment per blocking finding. |
-| A P2 with Likelihood High or Confirmed | Request changes. |
+| A P2 or P3 with Likelihood High or Confirmed | Request changes, with an inline comment per blocking finding when it can be anchored. |
 | Anything else | Approve once the PR's own tests pass in CI. |
 
 - The review body holds only a brief overview, plus blocking findings that have no diff line.
-- P3 and P4 findings, Medium and Low likelihood findings, and test gaps stay out of the body.
+- Nonblocking findings and test gaps stay in the saved report.
 - A finding that another watched PR or a ticket already covers does not block.
 - The rest of the CI suite does not gate approval: it has flaky tests. A failure the diff causes still does.
-- Your own PRs get no posted review. Their findings go to you.
+- The loop skips your own PRs or MRs.
 
 GitLab has no request-changes state over the API. There, blocking findings become unresolved diff threads, and the MR is not approved. `references/posting.md` has the commands for both forges.
 

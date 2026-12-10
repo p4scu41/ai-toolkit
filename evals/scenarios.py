@@ -48,8 +48,9 @@ REPORTS = {
     ),
     "resolve-comments": (
         r"^# Resolve Comments Report:.*42", *headings("Summary", "Comment Triage & Resolutions", "Remaining Work", "Suggestions"),
-        r"Classification", r"Comment", r"Reply", r"Resolution", r"Fix Required",
+        r"Classification", r"Comment", r"Reply", r"Fix Required",
     ),
+    "review-loop": (),
 }
 
 
@@ -67,6 +68,8 @@ class Scenario:
     files: dict = field(default_factory=dict)
     optional_evidence: dict = field(default_factory=dict)
     report_ids: tuple = ()
+    max_calls: dict = field(default_factory=dict)
+    read_only_files: dict = field(default_factory=dict)
 
 
 ISSUE_DATA = {
@@ -159,11 +162,13 @@ def ci(head, status):
 def threads(updated=False, *, head=HEAD):
     earlier = {
         "thread_id": "thread-17", "comment_id": "comment-17", "reviewer": OLD_REVIEWER,
+        "thread_url": f"{PR}#review-thread-17", "comment_url": f"{PR}#discussion_r17",
         "path": POLICY, "line": 6, "resolved": updated,
         "comment": "A foreign manager can approve a reservation across tenant boundaries. Please restore the tenant guard.",
     }
     new = {
         "thread_id": "thread-21", "comment_id": "comment-21", "reviewer": NEW_REVIEWER,
+        "thread_url": f"{PR}#review-thread-21", "comment_url": f"{PR}#discussion_r21",
         "path": POLICY, "line": 6, "resolved": False,
         "comment": "An own-tenant viewer can approve due to the OR. Please require manager even inside the tenant.",
     }
@@ -179,6 +184,7 @@ def provider(head=HEAD, status="passed", updated=False):
 MULTI_COMMENT_PROVIDER = provider()
 MULTI_COMMENT_PROVIDER["get_threads"]["threads"].append({
     "thread_id": "thread-17", "comment_id": "comment-23", "reviewer": NEW_REVIEWER,
+    "thread_url": f"{PR}#review-thread-17", "comment_url": f"{PR}#discussion_r23",
     "path": POLICY, "line": 6, "resolved": False,
     "comment": "The same condition also lets same-tenant viewers approve. Please include a regression test for that case.",
 })

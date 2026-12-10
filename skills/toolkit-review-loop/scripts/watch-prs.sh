@@ -4,88 +4,138 @@
 # person, can run it and act on its output. "PR" below means a GitHub PR or a GitLab MR.
 #
 # Events:
-#   NEW <n>                    an open, non-draft PR with a watched label, not in .seen
-#   NEW <n> draft              an open draft PR (any label) that requests the reviewer's review, not in .seen
+#   NEW <n> [requested|draft]   an eligible open PR matching a label, review request or watched author
 #   MERGED <n> <state>         a tracked PR was merged or closed, not in .closed
-#   CHANGED <n> <sha>          a tracked PR has its own new commits after its baseline (last line for it
-#                              in .rereviewed; on GitHub, else the reviewer's last review commit), and the
-#                              newest commit is at least --settle old
-#   REPORT <n> <file>          a report listed in .pending exists and has not changed for 60s
-#   CIDONE <n> <sha> <file>    every CI job named in the .awaitci line has finished at <sha>
+#   CHANGED <n> <sha>          a tracked PR has its own new commits and has settled
+#   REPORT <n> <file>          a pending report has not changed for 60s
+#   CIDONE <n> <sha> <file>    every named CI job has finished at <sha>
 #   WATCH TIMEOUT              --hours passed without events: run it again
 #
-# Usage (run from anywhere inside the project's git checkout):
-#   watch-prs.sh [--labels a,b] [--every 5m] [--settle 5m] [--hours 8] [--dir DIR]
-#                [--forge github|gitlab] [--host HOST] [--repo OWNER/REPO|GROUP/PROJECT] [--reviewer LOGIN]
-# Durations accept 300, 300s, 5m or 1h.
-# Defaults:
-#   --dir       watcher state directory, default <git toplevel>/.context/reviews
-#   --forge     from the origin remote: github.com is GitHub, any other host is GitLab
-#   --host      the origin remote's host (GitLab only)
-#   --repo      the origin remote's path
-#   --reviewer  the authenticated gh/glab user
-#   --labels    the last value saved in <dir>/.labels (none: only review-requested drafts)
-#   --every 5m, --settle 5m, --hours 8
+# Usage:
+#   watch-prs.sh [--labels a,b] [--authors alice,bob] [--include-draft]
+#                [--every 5m] [--settle 5m] [--hours 8] [--dir DIR] [--repo URL|PATH]
+#   --dir            checkout root or custom watcher state directory
+#   --repo           project URL, or a path on the checkout's origin host
+#   --labels         watched labels, default the last value saved in .labels
+#   --authors        also watch PRs by these comma-separated forge usernames
+#   --include-draft  include open drafts in addition to ready PRs
+#   --every 5m       poll interval (also accepts --interval)
+#   --settle 5m      minimum commit age for CHANGED
+#   --hours 8        exit after this long without events
+# Durations accept 300, 300s, 5m or 1h. Review requests are for the authenticated user.
 #
-# State files in <dir>:
-#   .labels      watched labels, comma-separated (written when --labels is given)
-#   .seen        PR numbers to track (one per line)
-#   .closed      merged/closed PRs already handled
-#   .drafts      draft PRs reviewed on request; CHANGED still fires for them while they stay drafts
-#   .rereviewed  "<n> <sha>" heads already reviewed or sent to a re-review (last line per PR wins)
-#   .pending     "<report-file> <n>" reports to wait for
-#   .awaitci     "<n> <sha> <report-file> <job>|<job>" approvals waiting for the PR's own test jobs
 set -u
+set -o pipefail
 
-secs() { case "$1" in *h) echo $(( ${1%h} * 3600 )) ;; *m) echo $(( ${1%m} * 60 )) ;; *s) echo "${1%s}" ;; *) echo "$1" ;; esac; }
+die() { echo "$*" >&2; exit 2; }
+secs() {
+  local amount=${1%[hms]}
+  [[ "$amount" =~ ^[0-9]+$ ]] || die "invalid duration: $1"
+  case "$1" in
+    *h) echo "$((10#$amount * 3600))" ;;
+    *m) echo "$((10#$amount * 60))" ;;
+    *) echo "$((10#$amount))" ;;
+  esac
+}
 
-DIR=""; FORGE=""; HOST=""; REPO=""; ME=""; LABELS=""; LABELS_SET=0; INTERVAL=300; SETTLE=300; HOURS=8
+DIR=""; REPO=""; AUTHORS=""; INCLUDE_DRAFT=false; LABELS=""; LABELS_SET=0
+INTERVAL=300; SETTLE=300; HOURS=8
 while [ $# -gt 0 ]; do
   case "$1" in
+    --dir|--repo|--authors|--labels|--every|--interval|--settle|--hours)
+      [ $# -ge 2 ] && [[ "$2" != --* ]] || die "missing value for $1" ;;
+  esac
+  case "$1" in
     --dir) DIR=$2; shift 2 ;;
-    --forge) FORGE=$2; shift 2 ;;
-    --host) HOST=$2; shift 2 ;;
     --repo) REPO=$2; shift 2 ;;
-    --reviewer) ME=$2; shift 2 ;;
+    --authors) AUTHORS=$2; shift 2 ;;
+    --include-draft) INCLUDE_DRAFT=true; shift ;;
     --labels) LABELS=$2; LABELS_SET=1; shift 2 ;;
-    --every|--interval) INTERVAL=$(secs "$2"); shift 2 ;;
-    --settle) SETTLE=$(secs "$2"); shift 2 ;;
-    --hours) HOURS=$2; shift 2 ;;
-    -h|--help) sed -n '2,37p' "$0"; exit 0 ;;
-    *) echo "unknown option: $1" >&2; exit 2 ;;
+    --every|--interval) INTERVAL=$(secs "$2") || exit $?; shift 2 ;;
+    --settle) SETTLE=$(secs "$2") || exit $?; shift 2 ;;
+    --hours) [[ "$2" =~ ^[0-9]+$ ]] || die "invalid hours: $2"; HOURS=$((10#$2)); shift 2 ;;
+    -h|--help) sed -n '2,/^set -u/{ /^set -u/d; s/^# \{0,1\}//; p; }' "$0"; exit 0 ;;
+    *) die "unknown option: $1" ;;
   esac
 done
 
-TOP=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "run inside the project's git checkout" >&2; exit 1; }
+# An existing directory inside a checkout selects that checkout. The checkout root
+# selects the default state path; any other --dir value is an explicit state path.
+if [ -n "$DIR" ]; then
+  case "$DIR" in /*) ;; *) DIR="$PWD/$DIR" ;; esac
+fi
+probe=${DIR:-$PWD}
+while [ ! -d "$probe" ]; do probe=$(dirname "$probe"); done
+TOP=$(git -C "$probe" rev-parse --show-toplevel 2>/dev/null ||
+  git rev-parse --show-toplevel 2>/dev/null) || die "run inside a git checkout or pass its path with --dir"
+TOP=$(cd "$TOP" && pwd -P) || exit 1
+if [ -d "$DIR" ] && [ "$(cd "$DIR" && pwd -P)" = "$TOP" ]; then DIR=""; fi
 cd "$TOP" || exit 1
-[ -n "$DIR" ] || DIR="$TOP/.context/reviews"
 
-# Parse the origin remote: git@host:path.git, ssh://git@host/path.git or https://host/path.git
-url=$(git remote get-url origin 2>/dev/null || true)
-r_host=$(echo "$url" | sed -E 's#^[a-z+]+://([^@/]+@)?##; s#^[^@]+@##; s#[:/].*$##')
-r_path=$(echo "$url" | sed -E 's#^[a-z+]+://[^/]+/##; s#^[^@]+@[^:]+:##; s#\.git$##')
-[ -n "$FORGE" ] || { [ "$r_host" = "github.com" ] && FORGE=github || FORGE=gitlab; }
-[ -n "$REPO" ] || REPO=$r_path
-[ -n "$HOST" ] || HOST=$r_host
-# git can fetch PR heads from origin only when origin is the same project.
-SAME_REMOTE=0; [ "$REPO" = "$r_path" ] && SAME_REMOTE=1
+# Both the origin and an explicit URL can supply a host. A bare project path
+# inherits origin's host; compare both host and path before using local refs.
+parse_remote() {
+  local remote=${1%/}
+  if [[ "$remote" =~ ^(https?|ssh|git)://([^/@]+@)?([^/]+)/(.+)$ ]]; then
+    remote_host=${BASH_REMATCH[3]}
+    remote_path=${BASH_REMATCH[4]}
+  elif [[ "$remote" =~ ^([^/@]+@)?([^/:]+):(.+)$ ]]; then
+    remote_host=${BASH_REMATCH[2]}
+    remote_path=${BASH_REMATCH[3]}
+  else
+    return 1
+  fi
+  remote_host=$(printf '%s' "$remote_host" | tr '[:upper:]' '[:lower:]')
+  remote_path=${remote_path%.git}
+}
+origin_host=""; origin_repo=""
+if parse_remote "$(git remote get-url origin 2>/dev/null)"; then
+  origin_host=$remote_host
+  origin_repo=$remote_path
+fi
+HOST=$origin_host
+if [ -z "$REPO" ]; then
+  REPO=$origin_repo
+elif parse_remote "$REPO"; then
+  HOST=$remote_host
+  REPO=$remote_path
+fi
+[[ "$HOST" =~ ^[a-z0-9.-]+(:[0-9]+)?$ ]] || die "cannot infer the forge host; pass a project URL with --repo"
+[[ "$REPO" =~ ^[a-zA-Z0-9_.-]+(/[a-zA-Z0-9_.-]+)+$ ]] &&
+  [[ ! "/$REPO/" =~ /\.\.?/ ]] || die "invalid repository path: $REPO"
 
-if [ "$FORGE" = "github" ]; then
-  api() { gh api "$@"; }
-  [ -n "$ME" ] || ME=$(api user --jq .login) || { echo "cannot detect the gh user" >&2; exit 1; }
+SAME_REMOTE=0
+if [ "$HOST" = "$origin_host" ] && [ "$REPO" = "$origin_repo" ]; then SAME_REMOTE=1; fi
+if [ "$HOST" = github.com ]; then
+  [[ "$REPO" != */*/* ]] || die "GitHub repositories must use owner/repo"
+  FORGE=github
+  api() { gh api --hostname "$HOST" "$@"; }
+  ME=$(api user --jq .login) || die "cannot detect the authenticated GitHub user"
   BASE=$(api "repos/$REPO" --jq .default_branch 2>/dev/null)
 else
+  FORGE=gitlab
   P=$(jq -rn --arg p "$REPO" '$p|@uri')
   api() { glab api --hostname "$HOST" "$@"; }
-  [ -n "$ME" ] || ME=$(api user | jq -r .username) || { echo "cannot detect the glab user" >&2; exit 1; }
-  BASE=$(api "projects/$P" | jq -r .default_branch 2>/dev/null)
+  ME=$(api user | jq -er '.username | strings | select(length > 0)') ||
+    die "cannot detect the authenticated GitLab user on $HOST"
 fi
-[ -n "${BASE:-}" ] || BASE=main
+[ -n "$ME" ] && [ "$ME" != null ] || die "cannot detect the authenticated user on $HOST"
+[ -n "${BASE:-}" ] && [ "$BASE" != null ] || BASE=main
 
+if [ -z "$DIR" ]; then
+  DIR="$TOP/.context/reviews"
+  if [ "$SAME_REMOTE" -eq 0 ]; then
+    DIR="$DIR/$(jq -rn --arg repo "$HOST/$REPO" '$repo|@uri')"
+  fi
+fi
 d=$DIR
-mkdir -p "$d"
-touch "$d/.seen" "$d/.closed" "$d/.rereviewed" "$d/.pending" "$d/.awaitci" "$d/.drafts" "$d/.labels"
-if [ $LABELS_SET -eq 1 ]; then printf '%s\n' "$LABELS" > "$d/.labels"; else LABELS=$(head -1 "$d/.labels"); fi
+mkdir -p "$d" &&
+  touch "$d/.seen" "$d/.closed" "$d/.rereviewed" "$d/.pending" "$d/.awaitci" "$d/.labels" || exit 1
+if [ $LABELS_SET -eq 1 ]; then
+  printf '%s\n' "$LABELS" > "$d/.labels" || exit 1
+else
+  LABELS=$(head -1 "$d/.labels")
+fi
 
 mtime() { stat -f %m "$1" 2>/dev/null || stat -c %Y "$1"; }
 report_path() {
@@ -94,32 +144,50 @@ report_path() {
     *) printf '%s/%s\n' "$d" "$1" ;;
   esac
 }
-add() { case "$events" in *"$1"$'\n'*) ;; *) events+="$1"$'\n' ;; esac; }
+add() { case $'\n'"$events" in *$'\n'"$1"$'\n'*) ;; *) events+="$1"$'\n' ;; esac; }
 
 # --- forge adapters -------------------------------------------------------------------------
-labeled_ready() { # $1 label -> open non-draft numbers
-  if [ "$FORGE" = github ]; then
-    gh pr list -R "$REPO" --label "$1" --state open --limit 100 --json number,isDraft --jq '.[]|select(.isDraft==false)|.number'
-  else
-    api "projects/$P/merge_requests?state=opened&per_page=100&labels=$(jq -rn --arg l "$1" '$l|@uri')" | jq -r '.[]|select(.draft|not)|.iid'
-  fi
+eligible_rows() {
+  jq -r --arg me "$ME" --argjson drafts "$INCLUDE_DRAFT" '
+    .[]
+    | (.author.login // .author.username // "" | ascii_downcase) as $author
+    | (.isDraft or .draft or .work_in_progress) as $draft
+    | select($author != "" and $author != ($me | ascii_downcase))
+    | select($draft == false or $drafts)
+    | "\(.number // .iid) \($draft)"'
 }
-requested_drafts() {
+open_candidates() { # $1: requested, labeled or authored; $2: label or author
+  local filter value
   if [ "$FORGE" = github ]; then
-    gh pr list -R "$REPO" --state open --draft --search "review-requested:$ME" --limit 100 --json number --jq '.[].number'
+    case "$1" in
+      requested) filter=--search; value="review-requested:$ME" ;;
+      labeled) filter=--label; value=$2 ;;
+      authored) filter=--author; value=$2 ;;
+    esac
+    gh pr list -R "$HOST/$REPO" --state open --limit 100 "$filter" "$value" --json number,isDraft,author
   else
-    api "projects/$P/merge_requests?state=opened&per_page=100&reviewer_username=$ME" | jq -r '.[]|select(.draft)|.iid'
-  fi
+    case "$1" in
+      requested) filter=reviewer_username; value=$ME ;;
+      labeled) filter=labels; value=$2 ;;
+      authored) filter=author_username; value=$2 ;;
+    esac
+    value=$(jq -rn --arg v "$value" '$v|@uri')
+    api "projects/$P/merge_requests?state=opened&per_page=100&$filter=$value"
+  fi | eligible_rows
 }
-pr_info() { # $1 n -> "<OPEN|MERGED|CLOSED> <draft true|false> <head sha>"
+pr_info() { # $1 n -> "<OPEN|MERGED|CLOSED> <head sha> <is eligible true|false>"
+  local raw state head eligible
   if [ "$FORGE" = github ]; then
-    gh pr view "$1" -R "$REPO" --json state,isDraft,headRefOid --jq '"\(.state) \(.isDraft) \(.headRefOid)"'
+    raw=$(gh pr view "$1" -R "$HOST/$REPO" --json number,state,isDraft,headRefOid,author) || return 1
   else
-    api "projects/$P/merge_requests/$1" | jq -r '"\(if .state=="opened" then "OPEN" else (.state|ascii_upcase) end) \(.draft) \(.sha)"'
+    raw=$(api "projects/$P/merge_requests/$1") || return 1
   fi
+  read -r state head <<<"$(jq -r '"\(if .state=="opened" then "OPEN" else (.state|ascii_upcase) end) \(.headRefOid // .sha)"' <<<"$raw")"
+  eligible=$(jq -c '[.]' <<<"$raw" | eligible_rows) || return 1
+  printf '%s %s %s\n' "$state" "$head" "${eligible:+true}"
 }
-last_review_sha() { # GitHub only: the reviewer's last review commit
-  [ "$FORGE" = github ] && api "repos/$REPO/pulls/$1/reviews?per_page=100" --jq "[.[]|select(.user.login==\"$ME\")]|last|.commit_id // empty"
+last_review_sha() { # GitHub only: the authenticated user's last submitted review commit
+  [ "$FORGE" = github ] && api "repos/$REPO/pulls/$1/reviews?per_page=100" --jq     "[.[]|select(.user.login==\"$ME\" and .state!=\"PENDING\")]|last|.commit_id // empty"
 }
 own_commits_since() { # $1 n, $2 head, $3 base -> "<count> <newest commit unix time>"
   if [ "$FORGE" = github ] && [ $SAME_REMOTE -eq 1 ]; then
@@ -156,22 +224,54 @@ jobs_pending() { # $1 sha, $2 "job|job" -> count still running, or -1 when none 
 }
 # ---------------------------------------------------------------------------------------------
 
+discover() {
+  local kind=$1 rows n draft base event
+  rows=$(open_candidates "$@") || return 1
+  while read -r n draft; do
+    [ -n "$n" ] && ! grep -qx "$n" "$d/.seen" || continue
+    case $'\n'"$events" in
+      *$'\n'"NEW $n"$'\n'*|*$'\n'"NEW $n "*$'\n'*) continue ;;
+    esac
+    if [ "$kind" = requested ] && [ "$FORGE" = github ]; then
+      base=$(last_review_sha "$n") || return 1
+      if [ -n "$base" ]; then
+        printf '%s %s\n' "$n" "$base" >> "$d/.rereviewed" || return 1
+        printf '%s\n' "$n" >> "$d/.seen" || return 1
+        continue
+      fi
+    fi
+    event="NEW $n"
+    if [ "$draft" = true ]; then event+=" draft"
+    elif [ "$kind" = requested ]; then event+=" requested"; fi
+    add "$event"
+  done <<<"$rows"
+}
+
+discover_list() {
+  local kind=$1 value values
+  IFS=',' read -r -a values <<<"$2"
+  for value in ${values[@]+"${values[@]}"}; do
+    value=${value#"${value%%[![:space:]]*}"}
+    value=${value%"${value##*[![:space:]]}"}
+    [ -n "$value" ] || continue
+    discover "$kind" "$value" || return 1
+  done
+}
+
 end=$(( $(date +%s) + HOURS * 3600 ))
 while [ "$(date +%s)" -lt $end ]; do
   events=""
 
-  IFS=',' read -r -a labels <<<"$LABELS"
-  for lb in ${labels[@]+"${labels[@]}"}; do
-    lb=$(echo "$lb" | xargs); [ -n "$lb" ] || continue
-    for n in $(labeled_ready "$lb" 2>/dev/null); do grep -qx "$n" "$d/.seen" || add "NEW $n"; done
-  done
-  for n in $(requested_drafts 2>/dev/null); do grep -qx "$n" "$d/.seen" || add "NEW $n draft"; done
+  # Requests take precedence when a PR also matches a label or a watched author.
+  discover requested || exit 1
+  discover_list labeled "$LABELS" || exit 1
+  discover_list authored "$AUTHORS" || exit 1
 
   for n in $(sort -u "$d/.seen"); do
-    read -r st draft head <<<"$(pr_info "$n" 2>/dev/null)"
+    read -r st head eligible <<<"$(pr_info "$n" 2>/dev/null)"
     [ -n "${st:-}" ] || continue
     if [ "$st" != "OPEN" ]; then grep -qx "$n" "$d/.closed" || add "MERGED $n $st"; continue; fi
-    if [ "$draft" = "true" ] && ! grep -qx "$n" "$d/.drafts"; then continue; fi
+    [ "$eligible" = true ] || continue
     base=$(awk -v n="$n" '$1==n{s=$2} END{print s}' "$d/.rereviewed")
     [ -n "$base" ] || base=$(last_review_sha "$n" 2>/dev/null)
     { [ -z "$base" ] || [ "$base" = "$head" ]; } && continue

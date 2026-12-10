@@ -1,6 +1,6 @@
 # Agent briefs
 
-Each review agent knows only its brief. The briefs work for any agent that has the `toolkit-code-review` skill; if the chosen agent lacks it, give the skill's path or ask the user. Bullets marked (Aryeo only) apply to the Aryeo repository: drop them elsewhere and add the project's own conventions. Fill in the `<...>` fields, keep the rules, and add the focus bullets that fit the change. A review agent can ignore a read-only brief, so check GitHub or GitLab for posts before you close the agent.
+Each review agent knows only its brief. The briefs work for any agent that has the `toolkit-code-review` skill; if the chosen agent lacks it, give the skill's path or ask the user. Bullets marked (Aryeo only) apply to the Aryeo repository: drop them elsewhere and add the project's own conventions. Fill in the `<...>` fields from the selected review target. Use its host and repository in forge commands. For another repository, retrieve revision-specific files from its forge or use a scratch checkout of that repository. Fetch or inspect local `origin` refs only when they refer to the selected target. For GitLab projects other than eloquent-compatibility, substitute the selected URL and project conventions. A review agent can ignore a read-only brief, so check GitHub or GitLab for posts before you close the agent.
 
 ## Contents
 
@@ -16,11 +16,11 @@ Use the `toolkit-code-review` skill to review GitHub PR #<n> in <owner/repo> ("<
 
 Rules:
 - Do NOT post anything to GitHub: no comments, no reviews, no approvals, no labels. Do not change Jira.
-- Keep the shared checkout read-only except for <report-path>. Use `gh pr view <n>`, `gh pr diff <n>`, and `git show origin/<head-branch>:<path>` after `git fetch origin <head-branch>`. Compare against `origin/<default-branch>`.
+- Keep the shared checkout read-only except for <report-path>. Use `gh pr view <n> -R <host/owner/repo>`, `gh pr diff <n> -R <host/owner/repo>`, and `git show origin/<head-branch>:<path>` after `git fetch origin <head-branch>`. Compare against `origin/<default-branch>`.
 - Read existing feedback from all three sources: reviewThreads, `gh api repos/<owner/repo>/pulls/<n>/reviews` bodies, and issue comments. Do not repeat points already raised unless they are still unfixed.
-- Check CI with `gh pr checks <n>` before your verdict.
+- Check CI with `gh pr checks <n> -R <host/owner/repo>` before your verdict.
 - Check each invariant the PR description or a design record claims against every code path that could break it.
-- PRs with the watched labels (<labels>) are related: an issue in this PR may already be fixed, or planned, in another one. Before you raise a finding, check the other open and recently merged PRs with that label (`gh pr list --label <label> --state all` for each label), their descriptions' "not fixed here" notes, and their Jira tickets. If another PR or ticket covers it, say so in the finding (`**Covered by:** #<pr> or <TICKET>`) and judge whether this PR still needs it before that one merges.
+- PRs with the watched labels (<labels>) are related: an issue in this PR may already be fixed, or planned, in another one. Before you raise a finding, check the other open and recently merged PRs with that label (`gh pr list -R <host/owner/repo> --label <label> --state all` for each label), their descriptions' "not fixed here" notes, and their Jira tickets. If another PR or ticket covers it, say so in the finding (`**Covered by:** #<pr> or <TICKET>`) and judge whether this PR still needs it before that one merges.
 - <focus bullets for this change>
 - (Aryeo only) The compat package is https://gitlab.zgtools.net/vendor-platform/php-archetype/eloquent-compatibility (check the version pinned in composer.lock); read it with `glab -R vendor-platform/php-archetype/eloquent-compatibility` if a claim depends on it.
 - Check the project's own conventions (in Aryeo, the "Project conventions" section of AGENTS.md): model queries and relationships over DB::table/raw SQL, events not bypassed, tenant-scoped policies, Form Requests read bound models with `$this->route('name')`, factories with ::new() and recycle(), class-based PHPUnit tests. Query through relationships, e.g. `$group->listing()->withTrashed()->value(...)` over `Listing::whereKey($fk)`.
@@ -37,13 +37,13 @@ Use the `toolkit-code-review` skill to RE-REVIEW GitHub PR #<n> in <owner/repo> 
 
 Rules:
 - Do NOT post anything to GitHub: no comments, no reviews, no approvals, no labels, no thread resolution. Do not change Jira.
-- Keep the shared checkout read-only except for <report-path>. Use `gh pr view`, `gh pr diff`, `git fetch origin <head-branch>` and `git show`.
-- The last posted review by `<reviewer-login>` is at commit <base-sha>. Earlier reports: <earlier-report-paths>. The PR's own new commits since then: <short-sha "subject" for each>. Any other new commits came from the default branch: ignore them as PR changes, but use it as the new base.
+- Keep the shared checkout read-only except for <report-path>. Use `gh pr view -R <host/owner/repo>`, `gh pr diff -R <host/owner/repo>`, `git fetch origin <head-branch>` and `git show`.
+- The last posted review by `<authenticated-login>` is at commit <base-sha>. Earlier reports: <earlier-report-paths>. The PR's own new commits since then: <short-sha "subject" for each>. Any other new commits came from the default branch: ignore them as PR changes, but use it as the new base.
 - Collect every earlier finding from all three GitHub sources: reviewThreads (including resolved and outdated), `gh api repos/<owner/repo>/pulls/<n>/reviews` bodies (from every reviewer), and issue comments. Read the author's replies.
 - For each earlier finding, verify the current code and give a status: Fixed, Partly fixed, Not fixed, Deferred (name the ticket or PR), or Disputed (judge whether the reply holds). Cite file:line evidence and check that each fix has a test that would fail without it. A test-only commit cannot fix a production-code finding.
-- PRs with the watched labels (<labels>) are related: an issue in this PR may already be fixed, or planned, in another one. Before you raise a finding, check the other open and recently merged PRs with that label (`gh pr list --label <label> --state all` for each label), their descriptions' "not fixed here" notes, and their Jira tickets. If another PR or ticket covers it, say so in the finding (`**Covered by:** #<pr> or <TICKET>`) and judge whether this PR still needs it before that one merges.
+- PRs with the watched labels (<labels>) are related: an issue in this PR may already be fixed, or planned, in another one. Before you raise a finding, check the other open and recently merged PRs with that label (`gh pr list -R <host/owner/repo> --label <label> --state all` for each label), their descriptions' "not fixed here" notes, and their Jira tickets. If another PR or ticket covers it, say so in the finding (`**Covered by:** #<pr> or <TICKET>`) and judge whether this PR still needs it before that one merges.
 - Then review the new commits for new defects: <focus bullets for the new commits>. Check the "Project conventions" section of AGENTS.md.
-- Check CI with `gh pr checks <n>` before your verdict.
+- Check CI with `gh pr checks <n> -R <host/owner/repo>` before your verdict.
 
 Output: write the report once to <report-path>. Start with the verdict and CI status, then a table of earlier findings (severity label, status, evidence), then new findings ranked by severity, then missing tests. Every finding, earlier or new, that is not Fixed MUST carry its full severity label (for example `[P2 - High]`) and a `**Likelihood:**` field that starts with High, Medium, Low or Confirmed. Each new finding's Location must say inline (exact new-side line number) or body.
 ```

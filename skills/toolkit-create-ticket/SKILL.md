@@ -39,7 +39,7 @@ disallowed-tools:
 ## Build the Ticket
 
 - **Summary** — Name the affected functionality and problem or outcome in a searchable title.
-- **Description** — Use applicable sections in order.
+- **Description** — Write the exact section names below as Markdown level-two headings (for example, `## Expected Behavior`). Include Context, Problem, Evidence, Expected Behavior, and Acceptance Criteria in that order for a bug. Include the other sections when supported or applicable.
   - **Context** explains why the work matters.
   - **Problem** states observed behavior.
   - **Root Cause** states the confirmed cause or flags it as unknown or unconfirmed.
@@ -49,7 +49,7 @@ disallowed-tools:
   - **Proposed Solution** gives an evidence-backed approach without speculative implementation details.
   - **Impact** covers affected functionality, users, services, and business operations.
   - **References** links the investigation and relevant Jira, GitHub or GitLab, commits, files, logs, traces, and dashboards.
-- **Acceptance Criteria** — Specify observable outcomes for applicable normal, failure, edge, regression, performance, and security cases. Use Given / When / Then when helpful. Specify implementation only when necessary.
+  - **Acceptance Criteria** specifies observable outcomes for applicable normal, failure, edge, regression, performance, and security cases. End the submitted description with this section. Use Given / When / Then when helpful.
 
 ## Create and Report
 
@@ -61,6 +61,6 @@ Modify existing issues only on explicit request. Status transitions and assignme
 
 ## Save the report
 
-Use the current project's Git root, or the workspace root for a non-Git project. Save a new Markdown file in `.context/create-ticket/`, creating the directory if needed. Use `YYMMDD-HHMM_[TICKET-ID]_[PR-N or MR-N]_short-title.md` with the current local date and time. Omit unknown identifiers and their separators. Use a confirmed issue-tracker key for the ticket segment. Put other references, such as an incident ID, in the title if useful. Use `PR-N` or `MR-N` for the change number and keep the title lowercase and hyphenated. If the name already exists, append `-2`, `-3`, and so on to the title. Confirm the file exists and link to it in chat. If the write is blocked, deliver the report in chat and report the blocker. Keep the file out of commits and external posts.
+Use the current project's Git root, or the workspace root for a non-Git project. Save a new Markdown file in `.context/create-ticket/`, creating the directory if needed. Join the current local `YYMMDD-HHMM`, confirmed ticket key if known, `PR-N` or `MR-N` if known, and short title with underscores, then add `.md`. Examples are `261210-0930_ASAVS-123_PR-42_review-approval.md` and `261210-0930_review-approval.md`. Write identifier segments without brackets; skip missing segments entirely. Use a confirmed issue-tracker key for the ticket segment. Put other references, such as an incident ID, in the title if useful. Use `PR-N` or `MR-N` for the change number and keep the title lowercase and hyphenated. If the name already exists, append `-2`, `-3`, and so on to the title. Verify the file exists, then use its exact saved path as the Markdown link destination in chat. If the write is blocked, deliver the report in chat and report the blocker. Keep the file out of commits and external posts.
 
 Save the issue summary and full submitted Markdown description with the confirmed issue link. If creation fails, save the prepared content and failure details. Preserve the normal chat response.

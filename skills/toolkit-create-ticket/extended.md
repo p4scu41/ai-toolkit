@@ -175,6 +175,9 @@ Include relevant evidence supporting the problem and root cause.
 ##### Expected Behavior
 Describe how the system should behave after the work is completed.
 
+##### Decisions
+Resolutions reached after investigation.
+
 ##### Proposed Solution
 Describe the recommended corrective approach based on the investigation.
 
@@ -209,61 +212,8 @@ Example:
 
 Only include criteria supported by the investigation and intended solution.
 
-#### Extra content
-
-Append this content after `Acceptance Criteria`.
-
-```markdown
-------
-
-### Testing Plans
-
-Provide detailed testing plans to ensure that the code changes introduced by the PR can be appropriately QA'd. Details such as required environment configuration should be provided for reviewers.
-
-### Test Cases
-
-- **Case #1**
-  - **Persona:** Who is performing the action?
-  - **Action:** What action are they performing?
-  - **Outcome:** What is the expected result of the action?
-
-------
-
-### Deployment Requirements
-
-**Do the code changes introduced by the PR require environment variables to be set in our remote environments?**
-
-No.
-
-**Do the code changes introduced by the PR require running an Artisan command or similar as part of the deployment?**
-
-No.
-
-**Does the PR include database schema or data migrations?**
-
-No.
-
-**Do the code changes introduced by the PR adhere to the best practices outlined by our data migration policy?**
-
-N/A.
-
-**Do these code changes require coordination with code changes in a different application, e.g. Zillow Pro?**
-
-No
-
-
-
-### QA Testing Results
-
-*Upon completing QA testing, each tester should log their name and outcome. If the code change fails QA testing, provide details on how to reproduce the failure and update the issue's status to "Failed QA."*
-
-| Tester | Outcome (Pass/Fail) | Testing Notes |
-| ------ | ------------------- | ------------- |
-|        |                     |               |
-|        |                     |               |
-```
-
 #### Other Fields
+
 DO NOT SET OTHER FIELDS like: Priority, Labels, Components, Assignee, Additional Fields.
 
 ### Phase 4: Create the Jira Ticket

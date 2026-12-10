@@ -95,7 +95,7 @@ bash "$watch" --repo https://gitlab.zgtools.net/group/subgroup/project --labels 
 | `--every 5m` | Poll interval. Also accepts `--interval`. Durations accept `300`, `300s`, `5m`, or `1h`. |
 | `--settle 5m` | How old the newest commit must be before `CHANGED` fires. |
 | `--hours 8` | Quiet hours before `WATCH TIMEOUT`. The skill re-arms after this event. |
-| `--dir DIR` | A checkout root selects that checkout. A custom watcher state directory uses its enclosing checkout, or the current checkout if it is outside Git. State defaults to `<project>/.context/reviews`. Use a separate custom state directory for each target repository. |
+| `--dir DIR` | A checkout root selects that checkout. A custom watcher state directory uses its enclosing checkout, or the current checkout if it is outside Git. State defaults to `<project>/.context/review-loop`. Use a separate custom state directory for each target repository. |
 | `--repo URL\|PATH` | Defaults to the selected checkout's origin. A full repository URL supplies the host and path. A bare path uses the origin host. Default state for a different remote is scoped by its host and path. |
 | `--help` | Show options and events. |
 

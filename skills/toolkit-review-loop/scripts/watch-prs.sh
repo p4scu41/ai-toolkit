@@ -123,7 +123,7 @@ fi
 [ -n "${BASE:-}" ] && [ "$BASE" != null ] || BASE=main
 
 if [ -z "$DIR" ]; then
-  DIR="$TOP/.context/reviews"
+  DIR="$TOP/.context/review-loop"
   if [ "$SAME_REMOTE" -eq 0 ]; then
     DIR="$DIR/$(jq -rn --arg repo "$HOST/$REPO" '$repo|@uri')"
   fi

@@ -25,7 +25,6 @@ allowed-tools:
   - mcp__atlassian__*
 disallowed-tools:
   - Edit
-  - Write
   - MultiEdit
   - NotebookEdit
 ---
@@ -44,7 +43,7 @@ disallowed-tools:
   - **Context** explains why the work matters.
   - **Problem** states observed behavior.
   - **Root Cause** states the confirmed cause or flags it as unknown or unconfirmed.
-  - **Evidence** supports the problem and any cause.
+  - **Evidence** supports the problem and any cause, with relevant request or trace IDs when available.
   - **Expected Behavior** defines the target outcome.
   - **Decisions** resolutions reached after investigation.
   - **Proposed Solution** gives an evidence-backed approach without speculative implementation details.
@@ -54,8 +53,14 @@ disallowed-tools:
 
 ## Create and Report
 
-Use an authorized Jira integration to create the issue in [ASA: Vendor Storefront](https://zillowgroup.atlassian.net/jira/software/c/projects/ASAVS/boards/12608) (ASAVS). Set type, summary, and description with acceptance criteria and the appended block. Follow project conventions and required fields. Leave optional fields such as priority, labels, components, and assignee unset.
+Use an authorized Jira integration to create the issue in [ASA: Vendor Storefront](https://zillowgroup.atlassian.net/jira/software/c/projects/ASAVS/boards/12608) (ASAVS). Set type, summary, and description with acceptance criteria. Follow project conventions and required fields. Leave optional fields such as priority, labels, components, and assignee unset.
 
 For a new issue, submit the prepared payload directly. Read an existing issue only if it is a source for the ticket. Use a successful create response with the new issue identity as confirmation. Verify creation separately only when the result leaves it uncertain. Retain the confirmed key, URL, and submitted criteria for follow-up. Report the URL on success or the failure and prepared ticket content for manual creation.
 
 Modify existing issues only on explicit request. Status transitions and assignments require authorization.
+
+## Save the report
+
+Use the current project's Git root, or the workspace root for a non-Git project. Save a new Markdown file in `.context/create-ticket/`, creating the directory if needed. Use `YYMMDD-HHMM_[TICKET-ID]_[PR-N or MR-N]_short-title.md` with the current local date and time. Omit unknown identifiers and their separators. Use a confirmed issue-tracker key for the ticket segment. Put other references, such as an incident ID, in the title if useful. Use `PR-N` or `MR-N` for the change number and keep the title lowercase and hyphenated. If the name already exists, append `-2`, `-3`, and so on to the title. Confirm the file exists and link to it in chat. If the write is blocked, deliver the report in chat and report the blocker. Keep the file out of commits and external posts.
+
+Save the issue summary and full submitted Markdown description with the confirmed issue link. If creation fails, save the prepared content and failure details. Preserve the normal chat response.

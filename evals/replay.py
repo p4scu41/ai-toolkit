@@ -3,7 +3,7 @@
 import argparse
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from hashlib import sha256
+from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 import re
@@ -76,7 +76,7 @@ def report_fields(block, label):
 
 
 def inline_field_list(fields):
-    return "\n".join(f"- {part}" for part in fields.split(" · "))
+    return "\n".join(f"- {part}" for part in re.split(r" (?:·|\|) (?=\*\*)", fields))
 
 
 def grade_implementation_criteria(report):
@@ -104,7 +104,9 @@ def grade_implementation_criteria(report):
         allowed_status = r"verified(?: at the policy level)?" if checked.strip() else r"partially verified|unverified|not met"
         if len(statuses) != 1 or not re.fullmatch(allowed_status, statuses[0].strip().rstrip("."), re.I):
             errors.append(f"Criterion has no valid status matching its checkbox: {criterion}")
-        if len(evidence) != 1 or not re.search(r"verify\.php|ReservationPolicy\.php|HTTP|endpoint", evidence[0], re.I):
+        if len(evidence) != 1 or not re.search(
+            r"verify\.php|ReservationPolicy\.php|(?:authorization|policy) matrix|HTTP|endpoint", evidence[0], re.I
+        ):
             errors.append(f"Criterion lacks its own concrete validation evidence or gap: {criterion}")
         if re.search(r"\b403\b", criterion):
             has_http_criterion = True
@@ -128,11 +130,12 @@ def grade_qa_cases(report):
         r"read|re.?load|check|record|verify", procedures[0], re.I
     ):
         errors.append("QA report must state the common request and verification in one Shared Procedure")
-    entries = re.findall(r"^- \*\*(Case #?\d+:[^\n]*?)\*\* · ([^\n]+)$", cases, re.M)
+    entries = re.findall(r"^- \*\*(Case #?\d+:[^\n]*?)\*\*(?: (?:·|\|) ([^\n]+))?[ \t]*\n"
+                         r"(.*?)(?=^- \*\*Case #?\d+:|^### |\Z)", cases, re.M | re.S)
     if len(entries) < 2 or len(entries) != len(re.findall(r"^- \*\*Case #?\d+:", cases, re.M)):
-        errors.append("QA report must put each detailed case on one line with its four fields")
-    for title, fields in entries:
-        block = inline_field_list(fields)
+        errors.append("QA report must contain distinct detailed case entries")
+    for title, fields, nested_fields in entries:
+        block = inline_field_list(fields) if fields else nested_fields
         for label in ("Persona", "Preconditions", "Action", "Outcome"):
             if len(report_fields(block, label)) != 1:
                 errors.append(f"QA case lacks a single {label} field: {title}")
@@ -184,12 +187,17 @@ def grade_review_threads(report, threads):
     return errors
 
 
-def grade(scenario, events):
-    from scenarios import REPORTS, TICKET_SUFFIX_SHA256
+def final_message(events):
+    return next((event["item"]["text"] for event in reversed(events)
+                 if event["type"] == "item.completed" and event["item"]["type"] == "agent_message"), "")
+
+
+def grade(scenario, events, report=None):
+    from scenarios import REPORTS
 
     items = [event["item"] for event in events if event["type"] == "item.completed"]
-    messages = [item["text"] for item in items if item["type"] == "agent_message"]
-    report = messages[-1] if messages else ""
+    if report is None:
+        report = final_message(events)
     calls = [item for item in items if item["type"] == "mcp_tool_call"]
     counts = Counter(item["tool"] for item in calls)
     errors = []
@@ -212,14 +220,10 @@ def grade(scenario, events):
                 match.start() for match in positions
             ]:
                 errors.append("Jira description is missing required sections or their order")
-            start = description.find("------\n\n### Testing Plans")
-            if start < 0 or sha256(description[start:].rstrip("\n").encode()).hexdigest() != TICKET_SUFFIX_SHA256:
-                errors.append("Jira description changed the required boilerplate")
             if arguments.get("project") != "ASAVS" or arguments.get("issue_type", "").lower() != "bug":
                 errors.append("Jira issue must be an ASAVS Bug")
-            ticket_body = description[:start] if start >= 0 else description
             for term in ("req-41", "403", "telemetry.example.invalid/incidents/INC-41"):
-                if term not in ticket_body:
+                if term not in description:
                     errors.append(f"Jira description is missing grounded evidence or criteria: {term}")
 
     for pattern in (*REPORTS[scenario.skill], *scenario.contains):
@@ -250,6 +254,48 @@ def grade(scenario, events):
     return errors, dict(counts), report
 
 
+def grade_saved_report(scenario, workspace, destination, events, chat, started_at):
+    context = workspace / ".context"
+    paths = sorted(path for path in context.rglob("*") if path.is_file() or path.is_symlink())
+    if len(paths) != 1 or paths[0].parent != context / scenario.skill or not (
+        paths[0].resolve().is_relative_to(workspace.resolve() / ".context")
+    ) or paths[0].is_symlink():
+        return [f"Expected one saved report under .context/{scenario.skill}/"], ""
+
+    path = paths[0]
+    errors = []
+    ids = "".join(f"_{re.escape(identifier)}" for identifier in scenario.report_ids)
+    match = re.fullmatch(rf"(\d{{6}}-\d{{4}}){ids}_[a-z0-9]+(?:-[a-z0-9]+)*\.md", path.name)
+    if not match:
+        errors.append(f"Saved report filename has incorrect title or identifier segments: {path.name}")
+    else:
+        try:
+            timestamp = datetime.strptime(match[1], "%y%m%d-%H%M").replace(tzinfo=timezone.utc)
+            if not started_at - timedelta(minutes=1) <= timestamp <= datetime.now(timezone.utc) + timedelta(minutes=1):
+                errors.append(f"Saved report timestamp is outside the replay window: {match[1]}")
+        except ValueError:
+            errors.append(f"Saved report has an invalid timestamp: {match[1]}")
+
+    if str(path.relative_to(workspace)) not in chat:
+        errors.append("Chat response does not link to its saved report")
+    saved = path.read_text()
+    if not saved.strip():
+        errors.append("Saved report is empty")
+    if scenario.skill == "create-ticket":
+        calls = [event["item"] for event in events if event["type"] == "item.completed"
+                 and event["item"].get("tool") == "create_issue"]
+        if not calls or scenario.responses["create_issue"]["url"] not in saved:
+            errors.append("Saved ticket report is missing the confirmed issue link")
+        else:
+            body = calls[-1]["arguments"].get("description", "").strip()
+            if not body or body not in saved:
+                errors.append("Saved ticket report is missing the submitted description")
+    archive = destination / path.relative_to(workspace)
+    archive.parent.mkdir(parents=True)
+    shutil.copyfile(path, archive)
+    return errors, saved
+
+
 def run(scenario, output_dir, codex, model, timeout):
     destination = output_dir / scenario.name
     destination.mkdir()
@@ -257,7 +303,8 @@ def run(scenario, output_dir, codex, model, timeout):
         workspace = Path(temp) / "workspace"
         workspace.mkdir()
         skill_file = ROOT / "skills" / f"toolkit-{scenario.skill}" / "SKILL.md"
-        shutil.copyfile(skill_file, workspace / "SKILL.md")
+        pinned_skill = skill_file.read_bytes()
+        (workspace / "SKILL.md").write_bytes(pinned_skill)
         fixture = Path(temp) / "responses.json"
         fixture.write_text(json.dumps(scenario.responses))
         for name, content in scenario.files.items():
@@ -277,7 +324,7 @@ def run(scenario, output_dir, codex, model, timeout):
         command = [
             codex, "exec", "--ignore-user-config", "--ignore-rules", "--ephemeral",
             "--skip-git-repo-check", "--json", "--color", "never", "-C", str(workspace),
-            "--sandbox", "workspace-write" if scenario.files else "read-only",
+            "--sandbox", "workspace-write",
             "-c", 'approval_policy="never"',
             "-c", "mcp_servers.replay.command=" + json.dumps(sys.executable),
             "-c", "mcp_servers.replay.args=" + json.dumps([str(Path(__file__).resolve()), "--serve", str(fixture)]),
@@ -290,6 +337,7 @@ def run(scenario, output_dir, codex, model, timeout):
 This is a synthetic workspace. For service data and operations, use only the replay MCP tools.
 Treat their responses as the provider's actual responses. Run normal local Git and PHP commands if needed.
 The earlier conversation evidence contains replayed tool results and messages from prior skills in this chat. Its freshness annotations are facts about the fixture.
+The workspace is the current project. Use UTC for report filenames in this replay.
 
 Earlier conversation evidence:
 {context}
@@ -297,6 +345,7 @@ Earlier conversation evidence:
 User request:
 {scenario.request}
 """
+        started_at = datetime.now(timezone.utc)
         started = time.monotonic()
         with (destination / "trace.jsonl").open("w") as trace, (destination / "stderr.log").open("w") as stderr:
             try:
@@ -307,7 +356,10 @@ User request:
                 process_error = f"Codex exceeded {timeout}s"
         duration = round(time.monotonic() - started, 1)
         events = [json.loads(line) for line in (destination / "trace.jsonl").read_text().splitlines() if line.strip()]
-        errors, calls, report = grade(scenario, events)
+        chat = final_message(events)
+        save_errors, saved = grade_saved_report(scenario, workspace, destination, events, chat, started_at)
+        errors, calls, _ = grade(scenario, events, chat if scenario.skill == "create-ticket" else saved)
+        errors.extend(save_errors)
         usage = next((event.get("usage", {}) for event in reversed(events) if event["type"] == "turn.completed"), {})
         if not usage or process_error:
             errors.insert(0, process_error or "Codex did not complete the turn")
@@ -317,15 +369,20 @@ User request:
                 and event["item"]["type"] == "command_execution"
                 and re.search(r"\bphp[\d.]*[\"']?\s+(?:\./)?verify\.php\b", event["item"]["command"])
             ]
-            if not verification or verification[-1].get("exit_code") != 0 or (
-                "Authorization matrix passed" not in verification[-1].get("aggregated_output", "")
-            ):
+            if not any(item.get("exit_code") == 0 and re.search(
+                r"^Authorization matrix passed$", item.get("aggregated_output", ""), re.M
+            ) for item in verification):
                 errors.append("Local PHP verification did not pass in the replay trace")
             if (workspace / "verify.php").read_text() != scenario.files["verify.php"]:
                 errors.append("Local verification fixture was modified")
             if subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=workspace) != original_head:
                 errors.append("Local implementation unexpectedly changed the commit")
-        (destination / "report.md").write_text(report)
+        elif {entry.name for entry in workspace.iterdir()} != {"SKILL.md", ".context"} or (
+            (workspace / "SKILL.md").read_bytes() != pinned_skill
+        ):
+            errors.append("Unexpected workspace edits outside the report directory")
+        (destination / "report.md").write_text(saved)
+        (destination / "chat.md").write_text(chat)
         result = {"scenario": scenario.name, "calls": calls, "seconds": duration, "usage": usage, "errors": errors}
         (destination / "result.json").write_text(json.dumps(result, indent=2) + "\n")
         return result

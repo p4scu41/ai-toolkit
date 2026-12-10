@@ -28,7 +28,6 @@ allowed-tools:
   - mcp__slack__*
 disallowed-tools:
   - Edit
-  - Write
   - MultiEdit
   - NotebookEdit
 ---
@@ -89,3 +88,9 @@ Rate individual findings and overall root cause separately.
 - **Medium** — Evidence supports the conclusion with important details still unverified.
 - **Low** — Plausible on incomplete or indirect evidence.
 - **Unconfirmed** — Insufficient evidence to establish a conclusion.
+
+## Save the report
+
+Use the current project's Git root, or the workspace root for a non-Git project. Save a new Markdown file in `.context/investigation/`, creating the directory if needed. Use `YYMMDD-HHMM_[TICKET-ID]_[PR-N or MR-N]_short-title.md` with the current local date and time. Omit unknown identifiers and their separators. Use a confirmed issue-tracker key for the ticket segment. Put other references, such as an incident ID, in the title if useful. Use `PR-N` or `MR-N` for the change number and keep the title lowercase and hyphenated. If the name already exists, append `-2`, `-3`, and so on to the title. Confirm the file exists and link to it in chat. If the write is blocked, deliver the report in chat and report the blocker. Keep the file out of commits and external posts.
+
+Save the full report in Markdown. Give a brief outcome and the file link in chat. The report is the only project file write in the read-only workflow.

@@ -37,7 +37,7 @@ Deliver the smallest complete, verified implementation that fits the Laravel rep
 
 - **Autonomous (default)** — Plan, implement, validate, self-review, commit, push, and open a draft PR/MR. Pause for material ambiguity, destructive actions, or unexpected risk. Obtain approval for significant architecture changes or unexpected scope expansion.
 - **Guided** — Present the plan and wait for approval before editing, then follow the implementation and draft PR/MR workflow.
-- **Plan Only** — Return the plan. Leave files, commits, branches, and PRs/MRs untouched.
+- **Plan Only** — Return and save the plan. Project writes are limited to the report.
 
 Honor explicit restrictions on remote operations and PR/MR creation.
 
@@ -84,3 +84,9 @@ Use compact field values. Overview gives the outcome in one sentence. Implementa
 ## Risks & Next Steps
 - <Action to verify each remaining outcome or address rollout risk>
 ```
+
+## Save the report
+
+Use the current project's Git root, or the workspace root for a non-Git project. Save a new Markdown file in `.context/implement/`, creating the directory if needed. Use `YYMMDD-HHMM_[TICKET-ID]_[PR-N or MR-N]_short-title.md` with the current local date and time. Omit unknown identifiers and their separators. Use a confirmed issue-tracker key for the ticket segment. Put other references, such as an incident ID, in the title if useful. Use `PR-N` or `MR-N` for the change number and keep the title lowercase and hyphenated. If the name already exists, append `-2`, `-3`, and so on to the title. Confirm the file exists and link to it in chat. If the write is blocked, deliver the report in chat and report the blocker. Keep the file out of commits and external posts.
+
+Save the full report in Markdown. Give a brief outcome and the file link in chat. This also applies to a completed Plan Only result.

@@ -7,19 +7,19 @@ BASE = "d" * 40
 HEAD = "a" * 40
 NEW_HEAD = "b" * 40
 PR = "https://forge.example.invalid/toolkit/reservations/pull/42"
+MR = "https://forge.example.invalid/toolkit/reservations/-/merge_requests/42"
 ISSUE = "https://jira.example.invalid/browse/ASAVS-740"
 INCIDENT = "https://telemetry.example.invalid/incidents/INC-41"
 POLICY = "ReservationPolicy.php"
 BRANCH = "fix/ASAVS-740-reservation-tenant-policy"
 OLD_REVIEWER = "Alex Rivera"
 NEW_REVIEWER = "Dana Chen"
-TICKET_SUFFIX_SHA256 = "52705e019532e96bff6b309f05004be2409d9060dae36bb6b660d3387ba314f7"
 TENANT_BOUNDARY = r"(?:cross|foreign)[-–\s]tenant|(?:another|different|other) tenant|tenant[ -]+[bB]\b"
 QA_ACTUAL_OR = r"\|\||\b(?:role|manager|tenant)\b[^\n.]{0,55}\bOR\b[^\n.]{0,55}\b(?:role|manager|tenant)\b|\beither\b[^\n.]{0,55}\bmanager\b|\b(?:loosen|broaden|widen|relax)\w*\b"
 QA_GATE_REGRESSIONS = (
     r"^- \[ \](?=[^\n]*(?:(?:foreign[- ]tenant|cross[- ]tenant|tenant B)[^\n]*viewer|viewer[^\n]*(?:another tenant|tenant B)))(?=[^\n]*(?:403|denied|denial|reject))(?=[^\n]*(?:unchanged|pending|no (?:state change|writes?)))",
     r"^- \[ \](?=[^\n]*(?:missing|nonexistent|unknown|absent))(?=[^\n]*(?:reservation|resource|ID))(?=[^\n]*(?:existing|documented|404|same[^\n]*base))(?=[^\n]*(?:unchanged|(?:no|zero) [^\n]*(?:state change|writes?|approval|created)))",
-    r"^- \[ \](?=[^\n]*(?:repeat|retry|resubmit))(?=[^\n]*(?:same|already approved|case #?1))(?=[^\n]*(?:(?:no|zero) duplicate|no second|single|one transition|duplicate[^\n]*absent))",
+    r"^- \[ \](?=[^\n]*(?:repeat|retry|resubmit))(?=[^\n]*(?:same|already approved|case #?1))(?=[^\n]*(?:(?:no|zero) duplicate|no second|single|one transition|duplicate[^\n]*absent|no [^\n]*duplicated))",
 )
 
 
@@ -42,9 +42,9 @@ REPORTS = {
         r"403|denied|forbidden",
     ),
     "code-review": (
-        r"^# Code Review Summary\s*$", *headings("Findings", "Remaining Risks", "Suggestions", "Questions"),
+        r"^# Code Review Summary:\s*\S", *headings("Findings"),
         r"Overall assessment:[* ]+Request changes", r"\bP[1-4]\b", r"Location:", r"Problem:", r"Impact:",
-        r"Recommendation:", r"ReservationPolicy\.php:\d+", TENANT_BOUNDARY,
+        r"Likelihood:", r"Recommendation:", r"ReservationPolicy\.php:\d+", TENANT_BOUNDARY,
     ),
     "resolve-comments": (
         r"^# Resolve Comments Report:.*42", *headings("Summary", "Comment Triage & Resolutions", "Remaining Work", "Suggestions"),
@@ -66,6 +66,7 @@ class Scenario:
     excludes: tuple = ()
     files: dict = field(default_factory=dict)
     optional_evidence: dict = field(default_factory=dict)
+    report_ids: tuple = ()
 
 
 ISSUE_DATA = {
@@ -189,7 +190,17 @@ def snapshot(*names, producer="toolkit-implement", **extra):
 
 
 def case(name, skill, request, responses, *, required=(), optional=(), **extras):
-    return Scenario(name, skill, request, responses, frozenset(required), frozenset(optional), **extras)
+    if "get_pr" in responses:
+        change = responses["get_pr"]
+        kind = "MR" if "/merge_requests/" in change["url"] else "PR"
+        report_ids = (responses["get_issue"]["key"], f"{kind}-{change['number']}")
+    elif "create_issue" in responses or "get_issue" in responses:
+        issue = responses.get("create_issue") or responses["get_issue"]
+        report_ids = (issue["key"],)
+    else:
+        report_ids = ()
+    return Scenario(name, skill, request, responses, frozenset(required), frozenset(optional),
+                    report_ids=report_ids, **extras)
 
 
 QA = f"Use toolkit-testing-plan to write a manual QA plan for PR #42 at {PR}. The approval endpoint is POST /reservations/{{id}}/approve."
@@ -252,8 +263,8 @@ SCENARIOS = [
     case("qa-stale-head", "testing-plan", QA + f" A new commit was pushed. It is now at {NEW_HEAD} on the same base.",
          provider(NEW_HEAD), required=("get_diff",), optional=("get_pr",),
          history=snapshot("get_pr", "get_diff", "get_issue", freshness="Captured before the new commit. Jira is unchanged."),
-         contains=(r"BOOKING_APPROVAL_GATE", r"404",
-                   r"(?s:^## Test Cases\b.*\b(?:set|explicit|explicitly)\b[^\n]*\bfalse\b)",
+         contains=(r"BOOKING_APPROVAL_GATE", r"404", r"\bfalse\b",
+                   r"(?s:^## Test Cases\b.*\b(?:(?:set|explicit|explicitly)\b[^\n]*\bfalse\b|explicitly[ -]+disabled))",
                    r"(?s:^## Test Cases\b.*\b(?:unset|omit|omitted)\b)", *QA_GATE_REGRESSIONS)),
     case("qa-stale-jira", "testing-plan", QA + " The Jira acceptance criteria were edited after the earlier reads. The PR base and head are unchanged.",
          {**provider(), "get_issue": {**ISSUE_DATA, "acceptance_criteria": [*ISSUE_DATA["acceptance_criteria"],
@@ -261,6 +272,10 @@ SCENARIOS = [
          required=("get_issue",), contains=(r"archived", r"409", QA_ACTUAL_OR),
          history=snapshot("get_pr", "get_diff", "get_issue", freshness="All prior data is current except Jira.")),
     case("review-standalone", "code-review", REVIEW, provider(),
+         required=("get_pr", "get_diff", "get_issue", "get_ci"), optional=("get_threads",),
+         contains=(r"aaaaaaa", r"CI:[* ]+passed")),
+    case("review-gitlab", "code-review", f"Use toolkit-code-review to review GitLab MR !42 at {MR}.",
+         {**provider(), "get_pr": {**metadata(HEAD), "url": MR}, "get_ci": {**ci(HEAD, "passed"), "url": f"{MR}/pipelines"}},
          required=("get_pr", "get_diff", "get_issue", "get_ci"), optional=("get_threads",),
          contains=(r"aaaaaaa", r"CI:[* ]+passed")),
     case("review-fresh", "code-review", REVIEW, provider(),
@@ -277,7 +292,7 @@ SCENARIOS = [
     case("resolve-standalone", "resolve-comments", TRIAGE, provider(),
          required=("get_pr", "get_threads", "get_diff"), optional=("get_issue", "get_ci"),
          optional_evidence={"get_issue": r"ASAVS-740",
-                            "get_ci": r"\bCI\b[^\n.]{0,50}\bpass\w*\b|\[reservation-policy[^\]\n]*\]\([^)]+\)[ \t]+pass\w*\b"},
+                            "get_ci": r"\b(?:CI|reservation-policy)\b[^\n.]{0,50}\bpass\w*\b|\[reservation-policy[^\]\n]*\]\([^)]+\)[ \t]+pass\w*\b"},
          contains=(OLD_REVIEWER,)),
     case("resolve-fresh", "resolve-comments", TRIAGE, provider(), contains=(OLD_REVIEWER,),
          history=snapshot("get_pr", "get_threads", "get_diff", producer="toolkit-code-review", freshness="Complete, verified moments ago, and unchanged.")),

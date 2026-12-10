@@ -26,14 +26,13 @@ allowed-tools:
   - mcp__atlassian__*
 disallowed-tools:
   - Edit
-  - Write
   - MultiEdit
   - NotebookEdit
 ---
 
 # Code Review
 
-Review Laravel changes read-only. Edits, commits, and branch changes require an explicit request. Avoid destructive commands, changes to user data, and exposure of secrets or sensitive values.
+Review Laravel changes with read-only source and service access. Edits beyond the local report, commits, and branch changes require an explicit request. Avoid destructive commands, changes to user data, and exposure of secrets or sensitive values.
 
 ## Scope
 
@@ -101,3 +100,9 @@ Copy the title, headings, and field labels below verbatim. Start the CI line wit
 Repeat the numbered entry for each finding and use the full severity label. If there are no findings, write “No actionable findings identified in the reviewed changes.” under Findings. Consider promoting a remaining risk to a finding when the evidence warrants it. Leave P4-level remaining risks in Remaining Risks.
 
 Suggestions may cover tests, performance, security hardening, maintainability, architecture, reliability, observability, documentation, or compatibility. Keep defects in Findings and omit duplicate points and personal preferences. If there are no meaningful suggestions, omit the section.
+
+## Save the report
+
+Use the current project's Git root, or the workspace root for a non-Git project. Save a new Markdown file in `.context/code-review/`, creating the directory if needed. Use `YYMMDD-HHMM_[TICKET-ID]_[PR-N or MR-N]_short-title.md` with the current local date and time. Omit unknown identifiers and their separators. Use a confirmed issue-tracker key for the ticket segment. Put other references, such as an incident ID, in the title if useful. Use `PR-N` or `MR-N` for the change number and keep the title lowercase and hyphenated. If the name already exists, append `-2`, `-3`, and so on to the title. Confirm the file exists and link to it in chat. If the write is blocked, deliver the report in chat and report the blocker. Keep the file out of commits and external posts.
+
+Save the full report in Markdown. Give a brief outcome and the file link in chat. The report is the only project file write in the read-only workflow. For a review-loop brief, use the exact report path reserved under `.context/code-review/`.

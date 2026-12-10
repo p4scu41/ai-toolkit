@@ -9,13 +9,13 @@ You, not the review agent, post the review. The agent's verdict is advice only: 
 3. A finding that another related PR or a tracked ticket already fixes or plans is not blocking here, unless this PR makes it worse or must not merge without that fix. The labeled PRs are related, so check this before you count a finding: the report's `Covered by` field, the other PRs' files and "not fixed here" notes, and the Jira tickets they name.
 4. If any finding is blocking, submit `REQUEST_CHANGES`. Otherwise submit `APPROVE`.
 
-Approve once the PR's new or updated tests pass at the reviewed head. Don't wait for the rest of the suite: it has flaky tests, and an unrelated failure needs no rerun. Find the CI jobs that run those tests from the `testsuite` directories in `phpunit.xml` (for example `app/Listings/Tests` runs in `tests (Listings)`). If they are still running, add `<pr> <sha> <report> <job>|<job>` to `.awaitci`, for example `12711 9a1fc2f... 12711.md tests (Listings)|tests (Legacy Support)`, and wait for CIDONE. If the PR's own tests fail, don't approve: tell the user. Request changes does not wait for CI.
+Approve once the PR's new or updated tests pass at the reviewed head. Don't wait for the rest of the suite: it has flaky tests, and an unrelated failure needs no rerun. Find the CI jobs that run those tests from the `testsuite` directories in `phpunit.xml` (for example `app/Listings/Tests` runs in `tests (Listings)`). If they are still running, add `<pr> <sha> <report> <job>|<job>` to `.awaitci` using the project-relative report path from `.pending`, and wait for CIDONE. If the PR's own tests fail, don't approve: tell the user. Request changes does not wait for CI.
 
 Read the whole Likelihood text, not only its first word. In one case, "Confirmed" described a missing check, while the same finding said no bypass could happen in practice. Judge the likelihood of the harm, and tell the user when you rate it lower than the label.
 
 If a finding has no Likelihood field, do not guess. Re-ask the agent, or start a short follow-up review that asks only for that finding's likelihood.
 
-GitHub refuses approve and request changes on your own PRs. Skip those, and say so in the report to the user.
+The user's own PRs are skipped before review, so they never reach this step. GitHub refuses approve and request changes on them anyway.
 
 ## What goes where
 

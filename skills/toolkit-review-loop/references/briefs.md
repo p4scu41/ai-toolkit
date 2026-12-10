@@ -16,7 +16,7 @@ Use the `toolkit-code-review` skill to review GitHub PR #<n> in <owner/repo> ("<
 
 Rules:
 - Do NOT post anything to GitHub: no comments, no reviews, no approvals, no labels. Do not change Jira.
-- Do NOT checkout, switch branches, commit, or edit files in <checkout>: other agents share this checkout. Read the PR with `gh pr view <n>`, `gh pr diff <n>`, and `git show origin/<head-branch>:<path>` after `git fetch origin <head-branch>`. Compare against `origin/<default-branch>`.
+- Keep the shared checkout read-only except for <report-path>. Use `gh pr view <n>`, `gh pr diff <n>`, and `git show origin/<head-branch>:<path>` after `git fetch origin <head-branch>`. Compare against `origin/<default-branch>`.
 - Read existing feedback from all three sources: reviewThreads, `gh api repos/<owner/repo>/pulls/<n>/reviews` bodies, and issue comments. Do not repeat points already raised unless they are still unfixed.
 - Check CI with `gh pr checks <n>` before your verdict.
 - Check each invariant the PR description or a design record claims against every code path that could break it.
@@ -25,27 +25,27 @@ Rules:
 - (Aryeo only) The compat package is https://gitlab.zgtools.net/vendor-platform/php-archetype/eloquent-compatibility (check the version pinned in composer.lock); read it with `glab -R vendor-platform/php-archetype/eloquent-compatibility` if a claim depends on it.
 - Check the project's own conventions (in Aryeo, the "Project conventions" section of AGENTS.md): model queries and relationships over DB::table/raw SQL, events not bypassed, tenant-scoped policies, Form Requests read bound models with `$this->route('name')`, factories with ::new() and recycle(), class-based PHPUnit tests. Query through relationships, e.g. `$group->listing()->withTrashed()->value(...)` over `Listing::whereKey($fk)`.
 
-Output: write the report to <review-dir>/<n>.md in the skill's Final Report format. Every finding MUST have the full severity label in its heading (for example `[P2 - High]`) and a `**Likelihood:**` field that starts with High, Medium, Low or Confirmed. Each finding's Location must say inline (on a diff line, with the exact new-side line number) or body. Do not overwrite or delete any other file in that folder. Write the file once, when you are done.
+Output: write the report once to <report-path> in the skill's Final Report format. Every finding MUST have the full severity label in its heading (for example `[P2 - High]`) and a `**Likelihood:**` field that starts with High, Medium, Low or Confirmed. Each finding's Location must say inline (on a diff line, with the exact new-side line number) or body.
 ```
 
 ## Re-review of a GitHub PR
 
-Name the report `<n>-r<k>.md`, where `k` is one more than the highest earlier round. Never reuse a name, so no report replaces an earlier one.
+Use the new <report-path> reserved by the loop for this round. Supply the relevant <earlier-report-paths> for the same PR.
 
 ```text
 Use the `toolkit-code-review` skill to RE-REVIEW GitHub PR #<n> in <owner/repo> ("<title>"). Read-only. The goal is to validate that the earlier findings were fixed.
 
 Rules:
 - Do NOT post anything to GitHub: no comments, no reviews, no approvals, no labels, no thread resolution. Do not change Jira.
-- Do NOT checkout, switch branches, commit, or edit files in <checkout>: other agents share this checkout. Use `gh pr view`, `gh pr diff`, `git fetch origin <head-branch>` and `git show`.
-- The last posted review by `<reviewer-login>` is at commit <base-sha>. Earlier reports: <review-dir>/<n>.md and <n>-r*.md (if present). The PR's own new commits since then: <short-sha "subject" for each>. Any other new commits came from the default branch: ignore them as PR changes, but use it as the new base.
+- Keep the shared checkout read-only except for <report-path>. Use `gh pr view`, `gh pr diff`, `git fetch origin <head-branch>` and `git show`.
+- The last posted review by `<reviewer-login>` is at commit <base-sha>. Earlier reports: <earlier-report-paths>. The PR's own new commits since then: <short-sha "subject" for each>. Any other new commits came from the default branch: ignore them as PR changes, but use it as the new base.
 - Collect every earlier finding from all three GitHub sources: reviewThreads (including resolved and outdated), `gh api repos/<owner/repo>/pulls/<n>/reviews` bodies (from every reviewer), and issue comments. Read the author's replies.
 - For each earlier finding, verify the current code and give a status: Fixed, Partly fixed, Not fixed, Deferred (name the ticket or PR), or Disputed (judge whether the reply holds). Cite file:line evidence and check that each fix has a test that would fail without it. A test-only commit cannot fix a production-code finding.
 - PRs with the watched labels (<labels>) are related: an issue in this PR may already be fixed, or planned, in another one. Before you raise a finding, check the other open and recently merged PRs with that label (`gh pr list --label <label> --state all` for each label), their descriptions' "not fixed here" notes, and their Jira tickets. If another PR or ticket covers it, say so in the finding (`**Covered by:** #<pr> or <TICKET>`) and judge whether this PR still needs it before that one merges.
 - Then review the new commits for new defects: <focus bullets for the new commits>. Check the "Project conventions" section of AGENTS.md.
 - Check CI with `gh pr checks <n>` before your verdict.
 
-Output: write the report to <review-dir>/<n>-r<k>.md. Start with the verdict and CI status, then a table of earlier findings (severity label, status, evidence), then new findings ranked by severity, then missing tests. Every finding, earlier or new, that is not Fixed MUST carry its full severity label (for example `[P2 - High]`) and a `**Likelihood:**` field that starts with High, Medium, Low or Confirmed. Each new finding's Location must say inline (exact new-side line number) or body. Do not overwrite or delete any other file in that folder. Write the file once, when you are done.
+Output: write the report once to <report-path>. Start with the verdict and CI status, then a table of earlier findings (severity label, status, evidence), then new findings ranked by severity, then missing tests. Every finding, earlier or new, that is not Fixed MUST carry its full severity label (for example `[P2 - High]`) and a `**Likelihood:**` field that starts with High, Medium, Low or Confirmed. Each new finding's Location must say inline (exact new-side line number) or body.
 ```
 
 ## First review of a GitLab MR (eloquent-compatibility)
@@ -58,14 +58,14 @@ Use the `toolkit-code-review` skill to review GitLab MR !<n> in https://gitlab.z
 Rules:
 - Use `glab` with `-R vendor-platform/php-archetype/eloquent-compatibility` (host gitlab.zgtools.net). The local clone's `origin` points at GitHub, not GitLab: do not use it for the MR.
 - Do NOT post anything to GitLab: no notes, no threads, no approvals, no label or status changes.
-- Do NOT checkout, switch branches, commit, or edit files in the shared local clone. Clone the GitLab repo into your own folder (`git clone git@gitlab.zgtools.net:vendor-platform/php-archetype/eloquent-compatibility.git <scratch>/ec-mr<n>`) and check out the MR source branch there. Report exactly what you ran.
+- Keep the shared local clone read-only except for <report-path>. Clone the GitLab repo into your own folder (`git clone git@gitlab.zgtools.net:vendor-platform/php-archetype/eloquent-compatibility.git <scratch>/ec-mr<n>`) and check out the MR source branch there. Report exactly what you ran.
 - Read the package's AGENTS.md, and the parts of docs/specification and docs/decisions that the MR touches or relies on.
 - Read existing feedback: `glab mr view <n> -R ... --comments` and the discussions API (`glab api projects/vendor-platform%2Fphp-archetype%2Feloquent-compatibility/merge_requests/<n>/discussions`), including resolved threads.
 - Check the MR pipeline before your verdict.
 - <focus bullets: SQL correctness, the index each read needs, every statement's locks, the Aryeo maps that use the changed API (read-only, in the Aryeo checkout), and any overlap with other open MRs>
 - Check each invariant the MR description or a design record claims against every code path that could break it. Check the tests would fail without the change.
 
-Output: write the report to <review-dir>/ec-mr<n>.md in the skill's Final Report format, with the severity label and a Likelihood field on every finding. Write the file once, when you are done.
+Output: write the report once to <report-path> from the brief, in the shared project's `.context/code-review/`. Include the severity label and a Likelihood field on every finding.
 ```
 
 ## Focus bullets by kind of change

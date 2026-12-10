@@ -12,9 +12,10 @@ Run code reviews on GitHub PRs and GitLab MRs through review agents in Solo, and
 flowchart LR
   W[watch-prs.sh] -- NEW / CHANGED --> O[Orchestrator]
   O -- spawn_agent --> A[Review agent in Solo]
-  A -- report --> R[.context/reviews/n.md]
+  A -- report --> R[.context/code-review/]
   W -- REPORT --> O
   O -- read --> R
+  O -- summary --> S[.context/review-loop/]
   O -- APPROVE or REQUEST_CHANGES --> F[GitHub / GitLab]
   W -- CIDONE --> O
   W -- MERGED --> O
@@ -23,7 +24,7 @@ flowchart LR
 
 1. The watcher finds a PR that needs a review and exits with an event.
 2. The orchestrator starts a review agent with a brief from `references/briefs.md`.
-3. The agent writes its report to `.context/reviews/` and posts nothing.
+3. The agent writes its report to the reserved file under `.context/code-review/`.
 4. The orchestrator applies the posting rule and posts the review.
 5. On new commits, the orchestrator closes the old agent and starts a re-review.
 6. On merge, it closes the PR's agents.
@@ -77,7 +78,7 @@ From a GitLab checkout the same commands work on MRs, for example in `eloquent-c
 | `--every 5m` | Poll window. Durations take `300`, `300s`, `5m` or `1h`. |
 | `--settle 5m` | How old the newest commit must be before `CHANGED` fires. |
 | `--hours 8` | Exit with `WATCH TIMEOUT` after this long with no events. |
-| `--dir DIR` | `<project>/.context/reviews` |
+| `--dir DIR` | Watcher state directory, `<project>/.context/reviews` by default |
 | `--forge github\|gitlab` | `github.com` is GitHub, any other host is GitLab. |
 | `--host HOST` | The `origin` host. |
 | `--repo PATH` | The `origin` path. |
@@ -97,7 +98,7 @@ From a GitLab checkout the same commands work on MRs, for example in `eloquent-c
 
 ### State files
 
-All live in the report folder, one entry per line.
+State files live in the watcher state directory, one entry per line. New report paths are relative to the project root. The watcher also resolves legacy basenames relative to its state directory.
 
 | File | Holds |
 |---|---|
@@ -112,7 +113,7 @@ All live in the report folder, one entry per line.
 Example `.awaitci` line:
 
 ```text
-12711 9a1fc2f0c1 12711.md tests (Listings)|tests (Legacy Support)
+12711 9a1fc2f0c1 .context/code-review/261210-0930_ASAVS-123_PR-12711_review-listings.md tests (Listings)|tests (Legacy Support)
 ```
 
 ## The posting rule

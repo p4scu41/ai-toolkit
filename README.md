@@ -17,7 +17,7 @@ skills_dir="$HOME/.agents/skills"
 mkdir -p "$skills_dir"
 
 for skill in toolkit-investigation toolkit-create-ticket toolkit-implement \
-  toolkit-testing-plan toolkit-code-review toolkit-resolve-comments; do
+  toolkit-testing-plan toolkit-code-review toolkit-resolve-comments toolkit-review-loop; do
   if [ ! -e "$skills_dir/$skill" ] && [ ! -L "$skills_dir/$skill" ]; then
     ln -s "$PWD/skills/$skill" "$skills_dir/$skill"
   fi
@@ -80,6 +80,25 @@ Evaluates existing GitHub PR or GitLab MR feedback. Produces one entry per threa
 - **Standalone** — “Use `toolkit-resolve-comments` to triage the open threads on PR #42 and propose replies. Triage only.” Supply the PR or MR link if needed to identify the target.
 - **Chained** — “Use `toolkit-resolve-comments` to triage the existing threads on the PR we just reviewed. Reuse the diff and refresh changed threads.” Explicitly authorize any edits, commits, pushes, replies, or thread resolution you want performed.
 
+### `toolkit-review-loop`
+
+Coordinates reviews and re-reviews with Solo and reports progress across PRs or MRs. It delegates individual reviews to `toolkit-code-review`. [Review loop guide](skills/toolkit-review-loop/README.md)
+
+- **Standalone** — “Use `toolkit-review-loop` to review PR #42.” Add labels when you want the loop to watch related changes.
+- **Chained** — Use the individual code-review reports as evidence for a follow-up review or for triaging existing threads.
+
+## Saved reports
+
+Each skill saves Markdown under `.context/<skill-name-without-toolkit-prefix>/` in the current project's Git root, or the workspace root for a non-Git project. The filename uses `YYMMDD-HHMM_[TICKET-ID]_[PR-N or MR-N]_short-title.md` and the local date and time. Missing identifiers and their separators are omitted. The title is lowercase and hyphenated. If a name already exists, the skill adds a numeric suffix to the title.
+
+```text
+.context/code-review/261210-0930_ASAVS-123_PR-42_reservation-approval.md
+.context/testing-plan/261210-0945_MR-75_checkout-regressions.md
+.context/investigation/261210-1010_approval-timeout.md
+```
+
+The chat response links to the file. Use that link as input to a later skill along with any scope or revision updates. Review-loop summaries go in `.context/review-loop/` and the individual reviews it delegates go in `.context/code-review/`.
+
 ## Chain skills in one conversation
 
 Invoke each next skill in the same conversation and point it to the earlier result. Carry forward the evidence, Jira issue and criteria, or PR/MR identity, base, head, and diff as relevant. The next skill reuses context that still matches the target and refreshes missing or stale information, such as a new diff, rerun CI, or updated review threads. If you switch conversations, attach the report or provide the relevant excerpts and source links.
@@ -94,6 +113,7 @@ flowchart LR
     qa["toolkit-testing-plan"]
     review["toolkit-code-review"]
     resolution["toolkit-resolve-comments"]
+    loop["toolkit-review-loop"]
 
     investigation -->|Findings and evidence| ticket
     investigation -->|Cause and proposed fix| implementation
@@ -102,6 +122,8 @@ flowchart LR
     implementation -->|Change and validation results| qa
     implementation -->|Base, head, and diff| review
     review -->|Review context and existing threads| resolution
+    loop -->|Review brief| review
+    review -->|Saved review report| loop
 ```
 
 ## Skill replay tests
@@ -113,6 +135,6 @@ python3 -B evals/replay.py
 python3 -B evals/replay.py --case qa-fresh --case qa-stale-head
 ```
 
-Each replay uses a temporary workspace and synthetic service responses. Chained cases supply earlier evidence for the requested task, including snapshots with a changed revision, CI run, or thread state. The grader checks required and redundant service calls, report content, the Jira boilerplate, and the local PHP verification result. The suite runs the selected model through Codex and exits nonzero on a failed replay.
+Each replay uses a temporary workspace and synthetic service responses. Chained cases supply earlier evidence for the requested task, including snapshots with a changed revision, CI run, or thread state. The grader checks required and redundant service calls, report content and paths, Jira issue content, and the local PHP verification result. The suite runs the selected model through Codex and exits nonzero on a failed replay.
 
-Inspect `summary.json` and each case's `trace.jsonl`, `report.md`, and `result.json` in the printed artifacts directory. Results include token usage and duration. Use `--model` to pin a model and `--jobs` to set concurrency. Supply a fresh `--output-dir` to keep the artifacts at a known path.
+Inspect `summary.json` and each case's `trace.jsonl`, `chat.md`, `report.md`, and `result.json` in the printed artifacts directory. Each case also archives the report under its original `.context/` path. Results include token usage and duration. Use `--model` to pin a model and `--jobs` to set concurrency. Supply a fresh `--output-dir` to keep the artifacts at a known path.

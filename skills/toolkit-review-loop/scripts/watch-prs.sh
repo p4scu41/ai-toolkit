@@ -19,7 +19,7 @@
 #                [--forge github|gitlab] [--host HOST] [--repo OWNER/REPO|GROUP/PROJECT] [--reviewer LOGIN]
 # Durations accept 300, 300s, 5m or 1h.
 # Defaults:
-#   --dir       <git toplevel>/.context/reviews
+#   --dir       watcher state directory, default <git toplevel>/.context/reviews
 #   --forge     from the origin remote: github.com is GitHub, any other host is GitLab
 #   --host      the origin remote's host (GitLab only)
 #   --repo      the origin remote's path
@@ -88,6 +88,12 @@ touch "$d/.seen" "$d/.closed" "$d/.rereviewed" "$d/.pending" "$d/.awaitci" "$d/.
 if [ $LABELS_SET -eq 1 ]; then printf '%s\n' "$LABELS" > "$d/.labels"; else LABELS=$(head -1 "$d/.labels"); fi
 
 mtime() { stat -f %m "$1" 2>/dev/null || stat -c %Y "$1"; }
+report_path() {
+  case "$1" in
+    .context/*) printf '%s/%s\n' "$TOP" "$1" ;;
+    *) printf '%s/%s\n' "$d" "$1" ;;
+  esac
+}
 add() { case "$events" in *"$1"$'\n'*) ;; *) events+="$1"$'\n' ;; esac; }
 
 # --- forge adapters -------------------------------------------------------------------------
@@ -175,7 +181,9 @@ while [ "$(date +%s)" -lt $end ]; do
   done
 
   while read -r f n; do
-    [ -n "${f:-}" ] && [ -s "$d/$f" ] && [ $(( $(date +%s) - $(mtime "$d/$f") )) -ge 60 ] && add "REPORT $n $f"
+    [ -n "${f:-}" ] || continue
+    path=$(report_path "$f")
+    [ -s "$path" ] && [ $(( $(date +%s) - $(mtime "$path") )) -ge 60 ] && add "REPORT $n $f"
   done < "$d/.pending"
 
   while read -r n sha f jobs; do

@@ -50,7 +50,7 @@ Evaluate existing PR/MR feedback against the code. Resolve the target and author
 
 ## Plan and Confirm
 
-For each actionable comment, record its comment and thread IDs, classification, problem, proposed resolution, likely files, required tests, and dependencies. Group related work.
+For each actionable comment (open unanswered), record its comment and thread, classification, problem, proposed resolution, likely files, required tests, and dependencies. Group related work.
 
 Require explicit authorization to edit source, commit, push, reply, or resolve. When authorization is needed, use the report below as the approval preview. Include the exact proposed replies in their thread entries and list the actions to confirm under Remaining Work.
 
@@ -67,7 +67,7 @@ Never force-push, rewrite history, merge or close the PR/MR, dismiss reviews or 
 
 ## Final Report
 
-Copy the literal title prefix `# Resolve Comments Report:`, all four numbered headings, and the field labels below verbatim, including for triage-only requests. Begin each thread with `1. **Thread:**` using the appropriate number. Give each platform thread one numbered entry. For multiple comments, repeat `Comment ID` and its nested fields within that entry. Put the reply status in the `Reply` value and record the actual thread state. Use Summary for counts and overall outcome, and Remaining Work for pending actions.
+Copy the literal title prefix `# Resolve Comments Report:`, all four numbered headings, and the field labels below verbatim, including for triage-only requests. Begin each thread with `1. **Thread:**` using the appropriate number. Give each platform thread one numbered entry. For multiple comments, repeat `Comment` and its nested fields within that entry. Put the reply status in the `Reply` value and record the actual thread state. Use Summary for counts and overall outcome, and Remaining Work for pending actions.
 
 ```markdown
 # Resolve Comments Report: <PR/MR Number> Title (From `<Source Branch>` to `<Target Branch>`)
@@ -78,15 +78,12 @@ Summarize the review feedback and overall resolution outcome.
 
 ## 2. Comment Triage & Resolutions
 
-1. **Thread:** <Thread ID or direct link>
-   - **Location:** <File:line or discussion anchor>
-   - **Thread State:** <Open or resolved>
-   - **Comment ID:** <Comment ID or direct link>
+1. **Thread:** <direct link>
+   - **Comment:** <direct link>
      - **Reviewer:** <Name>
      - **Classification:** <Decision and evidence>
      - **Comment:** <Feedback>
      - **Reply:** <Proposed or Posted> — <Reply text>
-     - **Resolution:** <Proposed action or verified outcome, with commit/check reference if applicable>
 
 ## 3. Remaining Work
 

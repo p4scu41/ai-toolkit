@@ -13,25 +13,38 @@ From this repository's root, set `skills_dir` to the personal skills directory f
 | Cursor | `~/.cursor/skills/` | Ask Agent to use `toolkit-investigation` or select it from the `/` menu when available. [Cursor skill locations](https://forum.cursor.com/t/cursor-doesnt-know-new-skills-arens-saved/158507/5) · [Cursor IDE release notes](https://prod.cursor.com/docs/release-notes/ide) |
 
 ```sh
-skills_dir="$HOME/.agents/skills"
-mkdir -p "$skills_dir"
+source_dir="$HOME/Documents/ai-toolkit/skills"
 
-for skill in toolkit-investigation toolkit-create-ticket toolkit-implement \
-  toolkit-testing-plan toolkit-code-review toolkit-resolve-comments toolkit-review-loop; do
-  if [ ! -e "$skills_dir/$skill" ] && [ ! -L "$skills_dir/$skill" ]; then
-    ln -s "$PWD/skills/$skill" "$skills_dir/$skill"
-  fi
+for dir in "$HOME/.agents/skills" "$HOME/.claude/skills"; do
+  [ -d "$dir" ] || continue
+
+  for skill in investigation create-ticket implement testing-plan code-review resolve-comments review-loop; do
+    target="$source_dir/toolkit-$skill"
+    link="$dir/toolkit-$skill"
+    [ -f "$target/SKILL.md" ] || continue
+
+    if [ -L "$link" ]; then
+      [ "$link" -ef "$target" ] || ln -sfn "$target" "$link"
+    elif [ ! -e "$link" ]; then
+      ln -s "$target" "$link"
+    fi
+  done
 done
 ```
 
-### Alternative
-
-Create symlink:
+### Uninstall
 
 ```shell
-ln -s ~/Documents/ai-toolkit/skills/* ~/.claude/skills/
-ln -s ~/Documents/ai-toolkit/skills/* ~/.cursor/skills/
-ln -s ~/Documents/ai-toolkit/skills/* ~/.codex/skills/
+for dir in "$HOME/.agents/skills" "$HOME/.claude/skills"; do
+  [ -d "$dir" ] || continue
+
+  for skill in investigation create-ticket implement testing-plan code-review resolve-comments review-loop; do
+    link="$dir/toolkit-$skill"
+    if [ -L "$link" ]; then
+      rm -- "$link"
+    fi
+  done
+done
 ```
 
 ## Use each skill

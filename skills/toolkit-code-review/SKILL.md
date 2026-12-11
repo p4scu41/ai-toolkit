@@ -60,8 +60,8 @@ Resolve the target from the request and conversation. For a PR/MR URL, use the h
 Assign one level based on real-world impact, likelihood, exploitability, and affected scope.
 
 - **P1 - Critical** — Catastrophic impact, active exploitation risk, or major data loss.
-- **P2 - High** — Serious security, correctness, or availability issue requiring immediate attention.
-- **P3 - Medium** — Meaningful defect to fix before or shortly after release.
+- **P2 - High** — Serious security, correctness, performance concerns, potential edge cases, or availability issue requiring immediate attention.
+- **P3 - Medium** — better approaches, readability improvements, maintainability issues or meaningful defect to fix before or shortly after release.
 - **P4 - Low** — Minor defect or maintainability issue with limited practical impact.
 
 ## Final Report

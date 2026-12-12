@@ -92,6 +92,12 @@ Recheck that the reviewed head is current and the change is still eligible befor
 
 **Own PRs.** Exclude the authenticated user's own changes before starting a worker or posting. Mention explicitly requested changes that were skipped.
 
+**Footer:** Include this message at the bottom on the review body:
+
+```markdown
+_AI-automated review. Findings are suggestions and require human validation before being treated as blockers._
+```
+
 ## 4. Report to the user
 
 After every change or submission, send a short report: reviews posted (with links), agents started or closed, events handled, and anything held back with its reason. Use a table when there are several PRs. End with one status line, for example "Waiting on PR events."

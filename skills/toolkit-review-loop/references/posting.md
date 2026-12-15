@@ -22,6 +22,7 @@ The user's own PRs are skipped before review, so they never reach this step. Git
 - **Inline comments:** one per blocking finding, on its diff line. This applies even if the report placed the finding in the body: check the file's patch hunks first. A line counts if it falls inside a hunk's new-side range (`@@ -a,b +c,d @@` covers lines c to c+d-1).
 - **Review body:** a brief overview of what the change does and what was verified. Add any blocking finding that cannot be anchored to a diff line.
 - **Keep in the saved report:** nonblocking findings and test gaps.
+- **Cite standards:** when a finding says the change breaks a standard, quote the standard's sentence verbatim and link to the standard's page, for example a requirement ID such as RTL-12 with its source file in the standards repository. A rule ID alone is not enough: the author must be able to read the rule without asking.
 - **Pin and clean:** set `commit_id` to the head the agent reviewed. Strip `[V]`, `[I]` and `[G]` tags. Don't include local paths or the report file name.
 
 ## Inline comment format

@@ -95,7 +95,7 @@ Evaluates existing GitHub PR or GitLab MR feedback. Produces one entry per threa
 
 ### `toolkit-review-loop`
 
-Coordinates reviews and re-reviews with Solo and reports progress across PRs or MRs. It delegates individual reviews to `toolkit-code-review`. [Review loop guide](skills/toolkit-review-loop/README.md)
+Coordinates reviews and re-reviews with Solo and reports progress across PRs or MRs. It delegates individual reviews to `toolkit-code-review`. It uses [Solo](https://soloterm.com/) to spawn subagents. [Review loop guide](skills/toolkit-review-loop/README.md)
 
 - **Standalone** — “Use `toolkit-review-loop` to review PR #42.” Add labels when you want the loop to watch related changes.
 - **Chained** — Use the individual code-review reports as evidence for a follow-up review or for triaging existing threads.

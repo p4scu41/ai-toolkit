@@ -5,6 +5,7 @@ Run code reviews on GitHub PRs and GitLab MRs through review agents in Solo, and
 - One read-only `toolkit-code-review` agent per PR writes a report. Codex is the default agent.
 - The orchestrating session reads the report, then approves or requests changes.
 - A watcher script polls the forge and raises events for new, changed and merged PRs.
+- It uses [Solo](https://soloterm.com/) to spawn subagents
 
 ## How it works
 

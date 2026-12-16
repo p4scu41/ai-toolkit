@@ -15,7 +15,7 @@
 #  8) 🌐 ALL <n> sessions: $<cost> (<tokens>) • $<rate>/hr
 #  9) <status-message>
 #
-# Requires: bash, jq, bc; optional: git
+# Requires: bash, jq, bc; optional: git and Python 3 for incremental transcript metrics
 
 # ---------- Single-run sentinel ----------
 now_ts=$(date +%s)
@@ -35,6 +35,13 @@ if [ "$HAS_JQ" -ne 1 ]; then
 fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+TRANSCRIPT_HELPER="$SCRIPT_DIR/statusline-transcript.py"
+TRANSCRIPT_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/ai-toolkit/statusline"
+PYTHON=$(command -v python3)
+transcript_totals() {
+  [ -n "$PYTHON" ] && [ -f "$TRANSCRIPT_HELPER" ] &&
+    "$PYTHON" -B "$TRANSCRIPT_HELPER" "$1" "$TRANSCRIPT_CACHE" 2>/dev/null
+}
 
 # ---------- Extract ALL fields from Claude Code's native JSON ----------
 native=$(echo "$input" | jq '{
@@ -156,35 +163,38 @@ elif [ -n "$session_id" ]; then
 fi
 
 if [ -n "$session_file" ] && [ -f "$session_file" ]; then
-  tool_metrics=$(jq -s '{
-    message_count: [.[] | select(.type == "user" or .type == "assistant")] | length,
-    tool_read: [.[] | select(.message.content[]?.name == "Read")] | length,
-    tool_edit: [.[] | select(.message.content[]?.name == "Edit")] | length,
-    tool_bash: [.[] | select(.message.content[]?.name == "Bash")] | length,
-    tool_write: [.[] | select(.message.content[]?.name == "Write")] | length,
-    tool_total: [.[] | select(.message.content[]?.type == "tool_use")] | length,
-    files_touched: [.[] | select(.message.content[]?.name == "Edit" or .message.content[]?.name == "Write") | .message.content[] | select(.name == "Edit" or .name == "Write") | .input.file_path] | unique | length
-  }' "$session_file" 2>/dev/null)
+  if cached_metrics=$(transcript_totals "$session_file"); then
+    IFS=$'\t' read -r message_count tool_read tool_edit tool_bash tool_write tool_total tool_errors files_touched _ <<<"$cached_metrics"
+  else
+    tool_metrics=$(jq -s '{
+      message_count: [.[] | select(.type == "user" or .type == "assistant")] | length,
+      tool_read: [.[] | select(.message.content[]?.name == "Read")] | length,
+      tool_edit: [.[] | select(.message.content[]?.name == "Edit")] | length,
+      tool_bash: [.[] | select(.message.content[]?.name == "Bash")] | length,
+      tool_write: [.[] | select(.message.content[]?.name == "Write")] | length,
+      tool_total: [.[] | select(.message.content[]?.type == "tool_use")] | length,
+      files_touched: [.[] | select(.message.content[]?.name == "Edit" or .message.content[]?.name == "Write") | .message.content[] | select(.name == "Edit" or .name == "Write") | .input.file_path] | unique | length
+    }' "$session_file" 2>/dev/null)
 
-  if [ -n "$tool_metrics" ]; then
-    message_count=$(echo "$tool_metrics" | jq -r '.message_count // 0')
-    tool_read=$(echo "$tool_metrics" | jq -r '.tool_read // 0')
-    tool_edit=$(echo "$tool_metrics" | jq -r '.tool_edit // 0')
-    tool_bash=$(echo "$tool_metrics" | jq -r '.tool_bash // 0')
-    tool_write=$(echo "$tool_metrics" | jq -r '.tool_write // 0')
-    tool_total=$(echo "$tool_metrics" | jq -r '.tool_total // 0')
-    files_touched=$(echo "$tool_metrics" | jq -r '.files_touched // 0')
-  fi
-
-  # Tool success rate
-  if [ "$tool_total" -gt 0 ]; then
-    tool_errors=$(grep -c '"tool_use_error"' "$session_file" 2>/dev/null || echo "0")
-    tool_errors=$(echo "$tool_errors" | tr -d '[:space:]')
-    [ -z "$tool_errors" ] && tool_errors=0
-    if [ "$tool_errors" -gt 0 ] 2>/dev/null; then
-      tool_success_rate=$(( (tool_total - tool_errors) * 100 / tool_total ))
-      [ "$tool_success_rate" -lt 0 ] && tool_success_rate=0
+    if [ -n "$tool_metrics" ]; then
+      message_count=$(echo "$tool_metrics" | jq -r '.message_count // 0')
+      tool_read=$(echo "$tool_metrics" | jq -r '.tool_read // 0')
+      tool_edit=$(echo "$tool_metrics" | jq -r '.tool_edit // 0')
+      tool_bash=$(echo "$tool_metrics" | jq -r '.tool_bash // 0')
+      tool_write=$(echo "$tool_metrics" | jq -r '.tool_write // 0')
+      tool_total=$(echo "$tool_metrics" | jq -r '.tool_total // 0')
+      files_touched=$(echo "$tool_metrics" | jq -r '.files_touched // 0')
     fi
+
+    if [ "$tool_total" -gt 0 ]; then
+      tool_errors=$(grep -c '"tool_use_error"' "$session_file" 2>/dev/null || echo "0")
+      tool_errors=$(echo "$tool_errors" | tr -d '[:space:]')
+      [ -z "$tool_errors" ] && tool_errors=0
+    fi
+  fi
+  if [ "$tool_total" -gt 0 ] && [ "${tool_errors:-0}" -gt 0 ] 2>/dev/null; then
+    tool_success_rate=$(( (tool_total - tool_errors) * 100 / tool_total ))
+    [ "$tool_success_rate" -lt 0 ] && tool_success_rate=0
   fi
 fi
 
@@ -300,17 +310,21 @@ if [ "$HAS_BC" -eq 1 ]; then
     for sf in $other_session_files; do
       [ -f "$sf" ] || continue
       other_sessions=$(( other_sessions + 1 ))
-      sf_metrics=$(jq -s '{
-        i: ([.[] | select(.message.usage) | .message.usage.input_tokens // 0] | add // 0),
-        o: ([.[] | select(.message.usage) | .message.usage.output_tokens // 0] | add // 0),
-        cr: ([.[] | select(.message.usage) | .message.usage.cache_read_input_tokens // 0] | add // 0),
-        cc: ([.[] | select(.message.usage) | .message.usage.cache_creation_input_tokens // 0] | add // 0)
-      }' "$sf" 2>/dev/null) || continue
+      if cached_metrics=$(transcript_totals "$sf"); then
+        IFS=$'\t' read -r _ _ _ _ _ _ _ _ sf_i sf_o sf_cr sf_cc <<<"$cached_metrics"
+      else
+        sf_metrics=$(jq -s '{
+          i: ([.[] | select(.message.usage) | .message.usage.input_tokens // 0] | add // 0),
+          o: ([.[] | select(.message.usage) | .message.usage.output_tokens // 0] | add // 0),
+          cr: ([.[] | select(.message.usage) | .message.usage.cache_read_input_tokens // 0] | add // 0),
+          cc: ([.[] | select(.message.usage) | .message.usage.cache_creation_input_tokens // 0] | add // 0)
+        }' "$sf" 2>/dev/null) || continue
 
-      sf_i=$(echo "$sf_metrics" | jq -r '.i // 0'); [ "$sf_i" = "null" ] && sf_i=0
-      sf_o=$(echo "$sf_metrics" | jq -r '.o // 0'); [ "$sf_o" = "null" ] && sf_o=0
-      sf_cr=$(echo "$sf_metrics" | jq -r '.cr // 0'); [ "$sf_cr" = "null" ] && sf_cr=0
-      sf_cc=$(echo "$sf_metrics" | jq -r '.cc // 0'); [ "$sf_cc" = "null" ] && sf_cc=0
+        sf_i=$(echo "$sf_metrics" | jq -r '.i // 0'); [ "$sf_i" = "null" ] && sf_i=0
+        sf_o=$(echo "$sf_metrics" | jq -r '.o // 0'); [ "$sf_o" = "null" ] && sf_o=0
+        sf_cr=$(echo "$sf_metrics" | jq -r '.cr // 0'); [ "$sf_cr" = "null" ] && sf_cr=0
+        sf_cc=$(echo "$sf_metrics" | jq -r '.cc // 0'); [ "$sf_cc" = "null" ] && sf_cc=0
+      fi
 
       sf_cost=$(echo "scale=4; (($sf_i + $sf_cc) * 15.00 + $sf_o * 75.00 + $sf_cr * 1.875) / 1000000" | bc 2>/dev/null || echo "0")
       aggregate_cost=$(echo "scale=2; $aggregate_cost + $sf_cost" | bc 2>/dev/null || echo "$aggregate_cost")

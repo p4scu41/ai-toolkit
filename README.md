@@ -47,6 +47,10 @@ for dir in "$HOME/.agents/skills" "$HOME/.claude/skills"; do
 done
 ```
 
+### Claude Code status line
+
+The Claude Code settings use `~/.claude/statusline.sh`. Install `.claude/statusline-transcript.py` beside the shell script to enable incremental JSONL metrics with Python 3. The shell script uses its bundled `jq` parsing when the helper or Python is unavailable. The helper stores transcript offsets and counts under `${XDG_CACHE_HOME:-$HOME/.cache}/ai-toolkit/statusline`.
+
 ## Use each skill
 
 ### `toolkit-investigation`

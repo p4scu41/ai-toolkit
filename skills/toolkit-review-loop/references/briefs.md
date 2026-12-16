@@ -11,7 +11,7 @@ Each review agent knows only its brief. The briefs work for any agent that has t
 
 ## Verified evidence handoff
 
-Replace `<verified-evidence>` in each brief with the verified facts already available: forge, repository, PR/MR number, target ref and SHA, reviewed head SHA, and when each source was checked. Include the pinned diff or its path/link, CI status and jobs for that head, and coverage of review threads, review bodies, and general comments. Distinguish verified empty sources from missing sources. Include stable artifact links or paths plus the relevant facts when a full result is large. Omit unknown fields. Reuse matching evidence and fetch only gaps or stale data. If the head or target changed, refresh the affected evidence before reviewing.
+Replace `<verified-evidence>` in each brief with verified facts: forge, repository, PR/MR number, target ref and tip SHA, effective diff base SHA, reviewed head SHA, and when each source was checked. For GitLab, preserve the complete `diff_refs` from the MR. Keep this revision evidence with the worker's brief for posting. Include the pinned diff or its path/link, CI status and jobs for that head, and coverage of review threads, review bodies, and general comments. Distinguish verified empty sources from missing sources. Include stable artifact links or paths plus the relevant facts when a full result is large. Omit unknown fields. Reuse matching evidence and fetch only gaps or stale data. If the head, target ref, or effective diff base changed, refresh the affected evidence before reviewing.
 
 ## First review of a GitHub PR
 

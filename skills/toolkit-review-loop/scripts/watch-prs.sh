@@ -268,15 +268,23 @@ own_commits_since() { # $1 n, $2 head, $3 last review, $4 target -> "<count> <ne
       "\(length) \($local - $off)"'
   fi
 }
-jobs_pending() { # $1 sha, $2 "job|job" -> count still running, or -1 when none of the jobs exist yet
+ci_jobs() { # $1 sha -> stream of {name, done} for the revision's jobs
+  local pid
   if [ "$FORGE" = github ]; then
-    api "repos/$REPO/commits/$1/check-runs?per_page=100" | jq --arg j "$2" \
-      '[.check_runs[]|select(.name as $x|($j|split("|"))|index($x))]|if length==0 then -1 else ([.[]|select(.status!="completed")]|length) end'
+    api "repos/$REPO/commits/$1/check-runs?per_page=100" --paginate |
+      jq -c '.check_runs[] | {name, done: (.status == "completed")}'
   else
-    pid=$(api "projects/$P/pipelines?sha=$1&per_page=1" | jq -r '.[0].id // empty'); [ -n "$pid" ] || { echo -1; return; }
-    api "projects/$P/pipelines/$pid/jobs?per_page=100&include_retried=false" | jq --arg j "$2" \
-      '[.[]|select(.name as $x|($j|split("|"))|index($x))]|if length==0 then -1 else ([.[]|select(.status|IN("success","failed","canceled","skipped","manual")|not)]|length) end'
+    pid=$(api "projects/$P/pipelines?sha=$1&per_page=1" | jq -r '.[0].id // empty') || return 1
+    [ -n "$pid" ] || return 1
+    api "projects/$P/pipelines/$pid/jobs?per_page=100&include_retried=false" --paginate |
+      jq -c '.[] | {name, done: (.status | IN("success", "failed", "canceled", "skipped", "manual"))}'
   fi
+}
+ci_finished() { # $1 sha, $2 "job|job"
+  [ -n "$2" ] || return 1
+  ci_jobs "$1" | jq -es --arg names "$2" '
+    group_by(.name) | map({key: .[0].name, value: all(.[]; .done)}) | from_entries
+    | . as $finished | all(($names | split("|"))[]; $finished[.] == true)' >/dev/null
 }
 # ---------------------------------------------------------------------------------------------
 
@@ -304,12 +312,14 @@ discover() {
 }
 
 discover_list() {
-  local kind=$1 value values
+  local kind=$1 value values seen=$'\n'
   IFS=',' read -r -a values <<<"$2"
   for value in ${values[@]+"${values[@]}"}; do
     value=${value#"${value%%[![:space:]]*}"}
     value=${value%"${value##*[![:space:]]}"}
     [ -n "$value" ] || continue
+    case "$seen" in *$'\n'"$value"$'\n'*) continue ;; esac
+    seen+="$value"$'\n'
     discover "$kind" "$value" || return 1
   done
 }
@@ -344,7 +354,7 @@ while [ "$(date +%s)" -lt $end ]; do
 
   while read -r n sha f jobs; do
     [ -n "${n:-}" ] || continue
-    [ "$(jobs_pending "$sha" "${jobs:-}" 2>/dev/null)" = "0" ] && add "CIDONE $n $sha $f"
+    ci_finished "$sha" "${jobs:-}" 2>/dev/null && add "CIDONE $n $sha $f"
   done < "$d/.awaitci"
 
   [ -n "$events" ] && { printf "%s" "$events"; exit 0; }

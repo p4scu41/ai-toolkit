@@ -15,12 +15,12 @@ allowed-tools:
   - mcp__solo__list_agent_tools
   - mcp__solo__spawn_agent
   - mcp__solo__list_processes
-  - mcp__solo__close_proce
+  - mcp__solo__close_process
 ---
 
 # Review loop
 
-You orchestrate. Review agents in Solo do the reviewing, each writing one report file. You decide what to post, post it, and keep the user informed. `README.md` in this folder explains the loop for people; this file is what you follow.
+Solo workers review and save one report each. The orchestrator decides and posts the verdict. For a completed report or CI event, go to steps 3–4 using the existing identity and watcher state. Initialize discovery or dispatch only when the request needs it.
 
 ## Inputs
 
@@ -30,7 +30,7 @@ Use the requested options and keep them on every watcher restart. See the [usage
 |---|---|
 | `--dir DIR` | The current Git checkout. A checkout root selects that project. A custom state directory uses its enclosing checkout, or the current checkout if it is outside Git. |
 | `--repo URL\|PATH` | The selected checkout's `origin`. A project URL supplies the host and full path, including GitLab subgroups. A bare path uses the origin host. Use GitHub for `github.com` and GitLab for other hosts. Use that same repository and host for all metadata, agent briefs, CI and posting. |
-| Reports and state | Individual reports go in `<project>/.context/code-review/` and loop summaries in `<project>/.context/review-loop/`. Watcher state goes in the requested state directory or `<project>/.context/review-loop/`, beside the loop summaries. For a different remote project, the default state path has an additional URL-encoded `host/project-path` directory. Use only earlier reports verified to belong to the same remote project. Check that `.context` is git-ignored. |
+| Reports and state | See **Save the report** for report paths. Watcher state defaults to `.context/review-loop/` or, for a different remote, its URL-encoded `host/project-path` subdirectory. Honor custom state paths. Reuse only reports from the verified project. Check `.context` is ignored when initializing state in a Git checkout. |
 | `--labels a,b` | Reuse the state directory's saved `.labels`. Labels add discovery alongside review requests and watched authors. Use `--labels ""` to clear saved labels. |
 | `--authors alice,bob` | Also discover open changes by these forge usernames, even without a matching label or review request. Applies the same draft and self-review rules. |
 | `--include-draft` | Include open drafts that meet the same selection rules as ready PRs or MRs. With the flag omitted, review only open, ready changes. |
@@ -38,7 +38,7 @@ Use the requested options and keep them on every watcher restart. See the [usage
 | `--agent NAME` | Codex. Match another agent by name in Solo `list_agent_tools`. |
 | PR/MR numbers | Process eligible numbers immediately even without a label or review request, then watch for events. |
 
-Resolve identity on the target host with `gh api --hostname github.com user --jq .login` or `glab api --hostname <host> user | jq -r .username`. Use that authenticated identity for review requests, self-review checks, and posting.
+Reuse the authenticated identity for the same host and session. If missing, use `gh api --hostname github.com user --jq .login` or `glab api --hostname <host> user | jq -r .username`. Use it for discovery, self-review checks, and posting.
 
 ## 1. Start a review
 
@@ -47,7 +47,7 @@ Resolve identity on the target host with `gh api --hostname github.com user --jq
    - GitLab: `glab api --hostname <host> projects/<encoded-project>/merge_requests/<n>`. Check `state`, `draft` or `work_in_progress`, and `author.username`. Read `.../changes` for an eligible MR.
    Use the file list to pick focus bullets.
 2. Choose the report path in `.context/code-review/` using the naming rules below before starting each agent. Insert its absolute path into the applicable brief from `references/briefs.md`. Consult earlier reports for the same PR or MR number when preparing a re-review, including legacy reports already saved in the watcher state directory.
-   Include the verified evidence already in context using the handoff in that reference. Pass links or paths for large artifacts and let the worker retrieve missing evidence once.
+   Include the verified evidence already in context using the handoff in that reference. Record the target ref and effective diff base for posting. Use GitLab's `diff_refs` or resolve GitHub's merge base from the pinned target tip and head as described in [the posting reference](references/posting.md#verify-the-revision-before-posting). Pass links or paths for large artifacts and let the worker retrieve other missing evidence once.
 3. Find the review agent's `agent_tool_id` with Solo `list_agent_tools` (the entry whose name matches the chosen agent). Call `spawn_agent` with that id and the brief, and name the agent `review-<n>`, or `review-<n>-r<k>` for a re-review. Start independent reviews in the same turn.
 4. Before recording state for a default-directory run, let the watcher import any legacy state. If dispatching explicit numbers before the first poll and only the legacy state exists, initialize with `--hours 0` and the same repository and directory options. Then record the state:
    - add `<n>` to `.seen`
@@ -81,33 +81,17 @@ The watcher excludes commits already reachable from the change's target branch. 
 
 ## 3. Post the result
 
-Read `references/posting.md` before you post a review in a session. It has the GitHub and GitLab commands. In short:
-
-Recheck that the reviewed head is current and the change is still eligible before posting, including on `CIDONE`. If it became ineligible, keep the saved report and tell the user why posting was held.
-
-- **Blocking findings:** P1 at any likelihood, or P2 or P3 with Likelihood High or Confirmed. Include new findings and earlier ones still unfixed or only partly fixed. Apply the related PR or ticket exception in [the posting rule](references/posting.md#the-rule).
-- **If any finding blocks:** request changes. Place each blocking finding inline when it has a diff anchor. Put the brief overview and any unanchored blocking findings in the body.
-- **Otherwise:** approve with a brief overview, once the change's own tests pass in CI. Keep nonblocking findings and test gaps in the saved report.
-
-**CI.** Don't wait for the whole suite: it has flaky tests. CI counts as green once the jobs running the PR's new or updated tests pass, and an unrelated failure needs no rerun. A failure the diff causes (for example a stale model annotation) still blocks. If the PR's own tests fail, don't approve: tell the user.
-
-**Own PRs.** Exclude the authenticated user's own changes before starting a worker or posting. Mention explicitly requested changes that were skipped.
-
-**Footer:** Include this message at the bottom on the review body:
-
-```markdown
-_AI-automated review. Findings are suggestions and require human validation before being treated as blockers._
-```
+Use [the posting instructions](references/posting.md) on `REPORT` and `CIDONE`. They define eligibility, revision checks, verdict and CI rules, review formatting, and submission commands.
 
 ## 4. Report to the user
 
-After every change or submission, send a short report: reviews posted (with links), agents started or closed, events handled, and anything held back with its reason. Use a table when there are several PRs. End with one status line, for example "Waiting on PR events."
+After every change or submission, give the direct PR/MR link, the verdict with its posted review link or the reason posting was held, agents started or closed, and events handled. Use a table when there are several changes. End with one status line, for example "Waiting on PR events."
 
 When the user asks to "report the PRs", list every tracked PR plus every PR with a watched label. Columns: number, status (open, draft, merged or closed, with the review decision), ticket from the title, labels, title, and the user's last review.
 
 ## Save the report
 
-Save each user-facing status report as a new Markdown file in the current project's `.context/review-loop/`. Create the directory if needed. Use `YYMMDD-HHMM_[TICKET-ID]_[PR-N or MR-N]_short-title.md` with the current local date and time. Use the same naming rule for worker reports in `.context/code-review/`, using dispatch time for their reserved filenames. Omit unknown or non-unique identifiers and their separators. Use a short lowercase hyphenated title. If a path already exists or is reserved in `.pending`, append `-2`, `-3`, and so on to the title. Confirm the saved file exists and link it in chat. If writing is blocked, deliver the report in chat and report the blocker. Keep local report links and files out of commits and posts to the forge.
+Use the known project root (Git root or workspace root). Save new Markdown in `.context/review-loop/`, creating it as needed. Join local `YYMMDD-HHMM`, any verified unique ticket key and `PR-N` or `MR-N`, and a lowercase hyphenated title with underscores. Examples are `261210-0930_ASAVS-123_PR-42_review-approval.md` and `261210-0930_review-approval.md`. Apply the same rule to worker reports in `.context/code-review/` using dispatch time. Append `-2`, `-3`, and so on to the title if the path exists or is reserved in `.pending`. Write and verify together when possible. Link the exact path in chat, or give the report and save failure there. Keep local report files and links out of commits and external posts.
 
 ## Why it works this way
 

@@ -153,12 +153,14 @@ python3 -B evals/replay.py --case qa-fresh --case qa-stale-head
 python3 -B evals/replay.py --case watcher-github-overlap --case watcher-gitlab-drafts
 python3 -B evals/replay.py --case posting-github-p3-high --case posting-gitlab-p3-medium
 python3 -B evals/replay.py --case posting-github-stale-head-blocking --case posting-gitlab-ci-pending
+python3 -B evals/replay.py --case watcher-github-ci-all-required --case watcher-gitlab-duplicate-filters
+python3 -B evals/replay.py --case posting-github-stale-base-approval --case posting-gitlab-stale-base-blocking
 ```
 
-Each replay uses a temporary workspace and synthetic service responses. Chained cases supply earlier evidence for the requested task, including snapshots with a changed revision, CI run, or thread state. The skill grader checks required and redundant service calls, report content and paths, Jira issue content, and the local PHP verification result. The watcher cases run the Bash script against local GitHub and GitLab CLI fixtures and check author-only discovery, overlapping rules, and draft opt-in. The suite exits nonzero on a failed replay.
+Each replay uses a temporary workspace and synthetic service responses. Chained cases supply earlier evidence for the requested task, including snapshots with a changed revision, CI run, or thread state. The skill grader checks required and redundant service calls, report content and paths, Jira issue content, and the local PHP verification result. The watcher cases run the Bash script against local GitHub and GitLab CLI fixtures and check author-only discovery, overlapping rules, draft opt-in, duplicate filters, and CI completion when jobs appear across multiple polls. The suite exits nonzero on a failed replay.
 
 Posting cases replay completed worker reports with one P3 finding and passing CI. They verify that High and Confirmed produce a GitHub request for changes or a GitLab diff discussion and no approval. Medium and Low produce an approval without posting the finding. The grader reads the calls made to the fixture integration, including the diff anchors for inline findings.
 
-On both forges, the posting cases also verify that a new head invalidates both approval and change-request verdicts. Pending or failed required jobs hold approval. A CI completion event allows approval once every required job passes at the reviewed head, even if an unrelated job failed.
+On both forges, the posting cases also verify that a new head or effective diff base invalidates both approval and change-request verdicts. Pending or failed required jobs hold approval. A CI completion event allows approval once every required job passes at the reviewed head, even if an unrelated job failed. The grader also verifies the exact review footer and the head pinned by the approval.
 
 Inspect `summary.json` and each case's `trace.jsonl` and `result.json` in the printed artifacts directory. Skill cases also capture chat, token usage, and the saved report. Watcher cases capture the emitted events in `events.txt`. Use `--model` to pin the model for skill cases and `--jobs` to set concurrency. Supply a fresh `--output-dir` to keep the artifacts at a known path.

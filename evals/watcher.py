@@ -18,6 +18,9 @@ WATCHER = Path(__file__).resolve().parents[1] / "skills/toolkit-review-loop/scri
 HOSTS = {"github": "github.com", "gitlab": "gitlab.example.invalid"}
 PROJECTS = {"github": "example/repo", "gitlab": "example/subgroup/repo"}
 ME = "reviewer"
+CI_HEAD = "a" * 40
+CI_REPORT = ".context/code-review/261210-0930_PR-42_review.md"
+CI_REQUIRED = ("Required A", "Required B")
 
 
 @dataclass(frozen=True)
@@ -49,6 +52,8 @@ class WatcherCase:
     forge: str
     flags: tuple
     expected: tuple
+    expected_calls: tuple = ()
+    ci: bool = False
 
 
 WATCHER_CASES = tuple(
@@ -63,6 +68,16 @@ WATCHER_CASES = tuple(
         ("drafts", ("--authors", "alice,bob", "--labels", "compat", "--include-draft"),
          ("NEW 1 requested", "NEW 2", "NEW 3 requested", "NEW 4", "NEW 6 draft", "NEW 7 draft",
           "NEW 9", "NEW 10")),
+    )
+)
+WATCHER_CASES += tuple(
+    case for forge in HOSTS for case in (
+        WatcherCase(f"watcher-{forge}-duplicate-filters", forge,
+                    ("--labels", "compat, compat", "--authors", "alice, bob, alice"),
+                    ("NEW 1 requested", "NEW 2", "NEW 3 requested", "NEW 4", "NEW 9", "NEW 10"),
+                    (("label", 1), ("author", 2))),
+        WatcherCase(f"watcher-{forge}-ci-all-required", forge, (),
+                    (f"CIDONE 42 {CI_HEAD} {CI_REPORT}",), (("ci_jobs", 3),), ci=True),
     )
 )
 
@@ -124,9 +139,39 @@ def gitlab_response(args):
     raise ValueError(f"Unexpected GitLab fixture command {args}")
 
 
-def mock(forge, trace, args):
+def ci_response(forge, args, polls):
+    endpoint = args[3] if args[:3] == ["api", "--hostname", HOSTS[forge]] else ""
+    if forge == "github":
+        if endpoint != f"repos/{PROJECTS[forge]}/commits/{CI_HEAD}/check-runs?per_page=100":
+            return None
+        terminal, pending, unrelated = "completed", "in_progress", "completed"
+    else:
+        project = PROJECTS[forge].replace("/", "%2F")
+        if endpoint == f"projects/{project}/pipelines?sha={CI_HEAD}&per_page=1":
+            return "ci_pipeline", '[{"id": 1}]'
+        if endpoint != f"projects/{project}/pipelines/1/jobs?per_page=100&include_retried=false":
+            return None
+        terminal, pending, unrelated = "success", "running", "failed"
+    pages = [[{"name": CI_REQUIRED[0], "status": terminal},
+              {"name": "Unrelated failure", "status": unrelated, "conclusion": "failure"}]]
+    if polls:
+        pages.append([{"name": CI_REQUIRED[1], "status": pending if polls == 1 else terminal}])
+    if "--paginate" not in args:
+        pages = pages[:1]
+    if forge == "github":
+        return "ci_jobs", "\n".join(json.dumps({"check_runs": page}) for page in pages)
+    return "ci_jobs", json.dumps([job for page in pages for job in page])
+
+
+def mock(forge, trace, ci, args):
     try:
-        operation, response = (github_response if forge == "github" else gitlab_response)(args)
+        ci_result = None
+        if ci == "True":
+            polls = sum(json.loads(line)["operation"] == "ci_jobs" for line in Path(trace).read_text().splitlines())
+            ci_result = ci_response(forge, args, polls)
+        operation, response = ci_result or (github_response if forge == "github" else gitlab_response)(args)
+        if ci == "True" and operation == "reviewer":
+            response = "[]"
     except (ValueError, IndexError) as error:
         print(error, file=sys.stderr)
         return 1
@@ -148,10 +193,14 @@ def run_watcher(case, output_dir, timeout):
         subprocess.run(["git", "init", "--quiet"], cwd=workspace, check=True)
         repo = f"https://{HOSTS[case.forge]}/{PROJECTS[case.forge]}"
         subprocess.run(["git", "remote", "add", "origin", repo], cwd=workspace, check=True)
+        if case.ci:
+            state = workspace / ".context/review-loop"
+            state.mkdir(parents=True)
+            (state / ".awaitci").write_text(f"42 {CI_HEAD} {CI_REPORT} {'|'.join(CI_REQUIRED)}\n")
         bin_dir = workspace / "bin"
         bin_dir.mkdir()
         for forge, cli in (("github", "gh"), ("gitlab", "glab")):
-            command = [sys.executable, str(Path(__file__).resolve()), forge, str(trace)]
+            command = [sys.executable, str(Path(__file__).resolve()), forge, str(trace), str(case.ci)]
             mock_cli = bin_dir / cli
             mock_cli.write_text(f'#!/bin/sh\nexec {shlex.join(command)} "$@"\n')
             mock_cli.chmod(0o755)
@@ -171,6 +220,9 @@ def run_watcher(case, output_dir, timeout):
     if actual != expected:
         errors.append(f"Missing events: {dict(expected - actual)}; unexpected or repeated events: {dict(actual - expected)}")
     calls = Counter(json.loads(line)["operation"] for line in trace.read_text().splitlines())
+    for operation, count in case.expected_calls:
+        if calls[operation] != count:
+            errors.append(f"{operation}: expected {count} calls, got {calls[operation]}")
     result = {"scenario": case.name, "calls": dict(calls), "seconds": round(time.monotonic() - started, 1),
               "errors": errors}
     (destination / "events.txt").write_text(stdout)
@@ -180,4 +232,4 @@ def run_watcher(case, output_dir, timeout):
 
 
 if __name__ == "__main__":
-    sys.exit(mock(*sys.argv[1:3], sys.argv[3:]))
+    sys.exit(mock(*sys.argv[1:4], sys.argv[4:]))

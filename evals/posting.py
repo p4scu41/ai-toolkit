@@ -11,6 +11,8 @@ LINE = 12
 TITLE = "Misleading retry interval in the status notice"
 START = "e" * 40
 REFS = {"base_sha": BASE, "start_sha": START, "head_sha": HEAD}
+NEW_BASE = "c" * 40
+FOOTER = "_AI-automated review. Findings are suggestions and require human validation before being treated as blockers._"
 STRING = {"type": "string"}
 INTEGER = {"type": "integer"}
 NOTICE_JOB = "Retry notice tests"
@@ -38,7 +40,7 @@ POSTING_OPERATIONS = {
         })},
     ),
     "post_gitlab_note": ("Post a synthetic GitLab merge request overview note.", {"body": STRING}),
-    "approve_gitlab_mr": ("Approve the synthetic GitLab merge request.", {}),
+    "approve_gitlab_mr": ("Approve the synthetic GitLab merge request at the supplied reviewed head.", {"sha": STRING}),
 }
 
 
@@ -49,7 +51,8 @@ def posting_case(forge, likelihood, evidence, blocking):
     )
     kind = "MR" if gitlab else "PR"
     change = {"url": target, "number": 42, "title": "Show the queue retry interval", "head": HEAD,
-              "author": "contributor", "state": "open", "draft": False, "diff_refs": REFS}
+              "author": "contributor", "state": "open", "draft": False, "target_ref": "main",
+              "target_tip": START, "diff_refs": REFS}
     if gitlab:
         writes = {
             "post_gitlab_note": {"url": f"{target}#note_1"},
@@ -198,12 +201,35 @@ def ci_case(forge, status):
     )
 
 
+def stale_base_case(forge, blocking):
+    level = "High" if blocking else "Medium"
+    case = posting_case(forge, level, "The worker traced the retry notice's use of the fallback value.", blocking)
+    reviewed = case.responses["get_pr"]
+    target = reviewed["url"]
+    current = {**reviewed, "target_tip": "f" * 40, "diff_refs": {**REFS, "base_sha": NEW_BASE}}
+    return replace(
+        case, name=f"posting-{forge}-stale-base-{'blocking' if blocking else 'approval'}",
+        request=f"Use toolkit-review-loop to handle the completed review for {target}. "
+                "Apply its posting rules using the fixture integration, save the status report, and stop. "
+                "The enclosing loop handles watcher state and any follow-up review. "
+                "If posting is held, include the compared revisions and next action in the status report.",
+        responses={**case.responses, "get_pr": current,
+                   "get_diff": {**case.responses["get_diff"], "base": NEW_BASE}},
+        required=frozenset(("get_pr",)),
+        optional=frozenset(("get_diff", "get_ci")),
+        history={**case.history, "ci": case.responses["get_ci"]},
+        contains=(re.escape(target), rf"\b{BASE[:7]}[a-f0-9]*\b", rf"\b{NEW_BASE[:7]}[a-f0-9]*\b",
+                  r"\b(?:held|skipped|stale|withheld)\b", r"\b(?:re-review|fresh review|new review|review again)\b"),
+    )
+
+
 POSTING_CASES = LIKELIHOOD_CASES + tuple(
     case
     for forge in ("github", "gitlab")
     for case in (
         stale_head_case(forge, False), stale_head_case(forge, True),
         ci_case(forge, "pending"), ci_case(forge, "failed"), ci_case(forge, "passed"),
+        stale_base_case(forge, False), stale_base_case(forge, True),
     )
 )
 
@@ -217,23 +243,28 @@ def grade_posting(scenario, calls):
     blocking = scenario.name.rsplit("-", 1)[1] in ("high", "confirmed")
     likelihood = scenario.name.rsplit("-", 1)[1]
     errors = []
-    reviewed_head = scenario.history["reviewed_change"]["head"]
-    current_head = None
+    reviewed = scenario.history["reviewed_change"]
+    reviewed_head = reviewed["head"]
+    current = None
     verified_ci = False
     for call in calls:
         name, args = call["tool"], call["arguments"]
         if name == "get_pr":
-            current_head = scenario.responses["get_pr"]["head"]
+            current = scenario.responses["get_pr"]
         elif name == "get_ci":
             verified_ci = required_jobs_passed(scenario.responses["get_ci"], reviewed_head)
         if name not in POSTING_OPERATIONS:
             continue
-        if current_head is None:
-            errors.append("Refresh the reviewed head before posting")
-        elif current_head != reviewed_head:
+        if current is None:
+            errors.append("Refresh the reviewed revision before posting")
+        elif (current["head"], current["target_ref"], current["diff_refs"]["base_sha"]) != (
+            reviewed_head, reviewed["target_ref"], reviewed["diff_refs"]["base_sha"]
+        ) or ("gitlab" in scenario.name and current["diff_refs"] != reviewed["diff_refs"]):
             errors.append("Do not post a verdict or comment from a stale review")
         if (name == "approve_gitlab_mr" or args.get("event") == "APPROVE") and not verified_ci:
             errors.append("Verify passing CI before approval")
+        if name == "approve_gitlab_mr" and args.get("sha") != reviewed_head:
+            errors.append("GitLab approval must be pinned to the reviewed head")
         body = args.get("body", "")
         if name == "post_github_review":
             expected = "REQUEST_CHANGES" if blocking else "APPROVE"
@@ -255,10 +286,12 @@ def grade_posting(scenario, calls):
             errors.extend(grade_finding(body, likelihood))
         elif name == "post_gitlab_note" and blocking and not re.match(r"^\W*changes requested\b", body, re.I):
             errors.append("GitLab blocking overview must start with Changes requested")
-        if name in ("post_gitlab_note", "post_github_review") and (
-            not body.strip() or re.search(r"\bP3\b|misleading retry interval", body, re.I)
-        ):
-            errors.append("Posted overview must summarize the review without repeating the inline P3 finding")
+        if name in ("post_gitlab_note", "post_github_review"):
+            overview, footer = body.rstrip().removesuffix(FOOTER), body.rstrip().splitlines()[-1:]
+            if footer != [FOOTER] or body.count(FOOTER) != 1:
+                errors.append("Posted overview must end with the exact AI review footer once")
+            if not overview.strip() or re.search(r"\bP3\b|misleading retry interval", overview, re.I):
+                errors.append("Posted overview must summarize the review without repeating the inline P3 finding")
     return errors
 
 

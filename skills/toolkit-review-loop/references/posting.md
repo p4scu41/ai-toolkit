@@ -2,28 +2,39 @@
 
 You, not the review agent, post the review. The agent's verdict is advice only: the rule below decides.
 
+## Verify the revision before posting
+
+On `REPORT` or `CIDONE`, refresh eligibility and match the target ref, effective diff base, and head before triage or CI. Require an open change by another author and readiness unless `--include-draft` was set. Report explicitly requested skips. Recheck before writing after a CI wait or other delay.
+
+- **GitHub:** Read `gh pr view <n> -R <host/owner/repo> --json baseRefName,baseRefOid,headRefOid,state,isDraft,author`. Reuse the reviewed effective base when ref, tip, and head match. If only the tip moved and the current effective base is unavailable, use `git merge-base <baseRefOid> <headRefOid>` with complete local history, or `gh api --hostname <host> 'repos/<owner/repo>/compare/<baseRefOid>...<headRefOid>?per_page=1' --jq .merge_base_commit.sha`. A matching effective base permits posting despite the tip update.
+- **GitLab:** Read `glab api --hostname <host> projects/<project>/merge_requests/<n>`. Check `state`, `draft` (or `work_in_progress`), `author`, `target_branch`, and `sha`. Match the `diff_refs` base, start, and head, and reuse them for inline positions.
+
+If eligibility or revision fails verification, hold all writes and keep the report. Record the reason and both known revisions. Let `CHANGED` handle a new head. For a changed target or diff base at the same head, start a fresh review if eligible and no worker covers that revision. Clear stale CI waits.
+
 ## The rule
 
-1. List every finding in the report that is still open: new findings, plus earlier findings marked Not fixed or Partly fixed.
+1. Use the completed report's new, Not fixed, and Partly fixed findings. Reuse the report's evidence and links for findings, related changes, and CI. Read a thread, change, or ticket only when a missing fact could change the verdict.
 2. A finding is **blocking** if it is `[P1 - Critical]` at any likelihood, or a P2 or P3 with Likelihood High or Confirmed.
-3. A finding that another related PR or a tracked ticket already fixes or plans is not blocking here, unless this PR makes it worse or must not merge without that fix. The labeled PRs are related, so check this before you count a finding: the report's `Covered by` field, the other PRs' files and "not fixed here" notes, and the Jira tickets they name.
+3. Exclude findings already fixed or planned in a related PR or tracked ticket unless this change worsens them or requires that fix to merge. Check `Covered by`, related labeled changes and their files or "not fixed here" notes, and named Jira tickets as needed.
 4. If any finding is blocking, submit `REQUEST_CHANGES`. Otherwise submit `APPROVE`.
 
-Approve once the PR's new or updated tests pass at the reviewed head. Don't wait for the rest of the suite: it has flaky tests, and an unrelated failure needs no rerun. Find the CI jobs that run those tests from the `testsuite` directories in `phpunit.xml` (for example `app/Listings/Tests` runs in `tests (Listings)`). If they are still running, add `<pr> <sha> <report> <job>|<job>` to `.awaitci` using the project-relative report path from `.pending`, and wait for CIDONE. If the PR's own tests fail, don't approve: tell the user. Request changes does not wait for CI.
+Approve only after every job running new or updated tests passes at the reviewed head. Use current verified job results. Ignore unrelated failures and hold approval for any failure caused by the diff, including tooling, or a failed relevant job. Tell the user why. Map tests to jobs via `phpunit.xml` testsuite directories when needed (`app/Listings/Tests` → `tests (Listings)`). For missing or running jobs, add `<pr> <sha> <report> <job>|<job>` to `.awaitci` using the project-relative path from `.pending` and wait for `CIDONE`. Request changes can proceed before CI finishes.
 
-Read the whole Likelihood text, not only its first word. In one case, "Confirmed" described a missing check, while the same finding said no bypass could happen in practice. Judge the likelihood of the harm, and tell the user when you rate it lower than the label.
-
-If a finding has no Likelihood field, do not guess. Re-ask the agent, or start a short follow-up review that asks only for that finding's likelihood.
-
-The user's own PRs are skipped before review, so they never reach this step. GitHub refuses approve and request changes on them anyway.
+Read the full Likelihood field and assess the harm described. Explain any downgrade to the user. If missing, ask the worker or run a focused follow-up for that field.
 
 ## What goes where
 
-- **Inline comments:** one per blocking finding, on its diff line. This applies even if the report placed the finding in the body: check the file's patch hunks first. A line counts if it falls inside a hunk's new-side range (`@@ -a,b +c,d @@` covers lines c to c+d-1).
+- **Inline comments:** one per blocking finding. Check its new-side anchor in the verified patch, even for findings classified as body. Read only a missing file patch when needed. A hunk `@@ -a,b +c,d @@` covers new lines c through c+d-1.
 - **Review body:** a brief overview of what the change does and what was verified. Add any blocking finding that cannot be anchored to a diff line.
 - **Keep in the saved report:** nonblocking findings and test gaps.
-- **Cite standards:** when a finding says the change breaks a standard, quote the standard's sentence verbatim and link to the standard's page, for example a requirement ID such as RTL-12 with its source file in the standards repository. A rule ID alone is not enough: the author must be able to read the rule without asking.
+- **Cite standards:** quote the applicable sentence verbatim and link to its source page.
 - **Pin and clean:** set `commit_id` to the head the agent reviewed. Strip `[V]`, `[I]` and `[G]` tags. Don't include local paths or the report file name.
+
+End the GitHub review body or GitLab overview note with this exact footer:
+
+```markdown
+_AI-automated review. Findings are suggestions and require human validation before being treated as blockers._
+```
 
 ## Inline comment format
 
@@ -52,26 +63,20 @@ jq -n --arg c "$HEAD_SHA" --arg b "$BODY" --argjson comments "$COMMENTS_JSON" \
 
 If you learn after posting that another PR or ticket covers a blocking finding, ask the user, then reply on that finding's inline thread (`gh api --hostname <host> -X POST repos/<owner/repo>/pulls/<n>/comments/<comment-id>/replies -f body=...`) naming the PR or ticket. For a finding in the body, add a PR comment instead. Keep Request changes while other blocking findings remain.
 
-Before you post, confirm the head still matches the reviewed SHA (`gh pr view <n> -R <host/owner/repo> --json headRefOid,state,isDraft,author`). If it moved, the next CHANGED event will start a re-review, so don't post a stale verdict.
-
 ## Submitting on GitLab
 
 GitLab has no single review call, so post in pieces. `<project>` is the URL-encoded path, for example `vendor-platform%2Fphp-archetype%2Feloquent-compatibility`.
 
-1. Confirm the head still matches the reviewed SHA, and read the diff refs:
-   ```bash
-   glab api --hostname <host> projects/<project>/merge_requests/<n> | jq '{sha, diff_refs}'
-   ```
-2. For each blocking finding, open a diff discussion on its new-side line. Build the JSON with `jq`:
+1. For each blocking finding, open a diff discussion on its new-side line using the verified diff refs. Build the JSON with `jq`:
    ```bash
    jq -n --arg body "$BODY" --arg path "$FILE" --argjson line "$LINE" --argjson r "$DIFF_REFS" \
      '{body:$body, position:{position_type:"text", base_sha:$r.base_sha, start_sha:$r.start_sha,
        head_sha:$r.head_sha, old_path:$path, new_path:$path, new_line:$line}}' \
    | glab api --hostname <host> -X POST projects/<project>/merge_requests/<n>/discussions --input -
    ```
-3. Post the overview as a note: `glab mr note <n> -R <project-url> -m "$OVERVIEW"`.
-4. The verdict:
-   - **Approve:** `glab mr approve <n> -R <project-url>`.
+2. Post the overview as a note: `glab mr note <n> -R <project-url> -m "$OVERVIEW"`.
+3. The verdict:
+   - **Approve:** `glab mr approve <n> -R <project-url> --sha "$HEAD_SHA"`.
    - **Request changes:** start the overview with "Changes requested", and do not approve. If you approved an earlier head, run `glab mr revoke <n> -R <project-url>`. The REST API offers no request-changes state, so tell the user it shows as unresolved threads, not a formal "Changes requested".
 
 Replies to an existing discussion go to `projects/<project>/merge_requests/<n>/discussions/<discussion-id>/notes` with `-f body=...`.

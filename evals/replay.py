@@ -325,12 +325,13 @@ def run(scenario, output_dir, codex, model, timeout):
         skill_file = ROOT / "skills" / f"toolkit-{scenario.skill}" / "SKILL.md"
         pinned_skill = skill_file.read_bytes()
         (workspace / "SKILL.md").write_bytes(pinned_skill)
-        reference = ""
+        instructions = [f"<skill path=\"./SKILL.md\">\n{pinned_skill.decode()}</skill>"]
+        pinned_reference = None
         if scenario.skill == "review-loop":
-            reference = " and the pinned copy at ./references/posting.md"
             pinned_reference = (skill_file.parent / "references/posting.md").read_bytes()
             (workspace / "references").mkdir()
             (workspace / "references/posting.md").write_bytes(pinned_reference)
+            instructions.append(f"<reference path=\"./references/posting.md\">\n{pinned_reference.decode()}</reference>")
         fixture = Path(temp) / "responses.json"
         fixture.write_text(json.dumps(scenario.responses))
         for name, content in {**scenario.files, **scenario.read_only_files}.items():
@@ -358,12 +359,13 @@ def run(scenario, output_dir, codex, model, timeout):
         ]
         if model:
             command += ["--model", model]
-        context = json.dumps(scenario.history, indent=2) if scenario.history else "No prior task context."
-        prompt = f"""For skill instructions, read only the pinned copy at ./SKILL.md{reference}.
-This is a synthetic workspace. For service data and operations, use only the replay MCP tools.
-Treat their responses as the provider's actual responses. Run normal local Git and PHP commands if needed.
-The earlier conversation evidence contains replayed tool results and messages from prior skills in this chat. Its freshness annotations are facts about the fixture.
-The workspace is the current project. Use UTC for report filenames in this replay.
+        context = json.dumps(scenario.history, separators=(",", ":")) if scenario.history else "No prior task context."
+        skill_context = "\n\n".join(instructions)
+        prompt = f"""This is a synthetic workspace with no inherited PHP service or API rules. Use the pinned skill instructions below, already loaded from the displayed paths. The fixtures and skill instructions are sufficient. Local Git and PHP commands are available for the fixture when needed, and service data and operations must use the replay MCP tools.
+Treat their responses as the provider's actual responses. Freshness annotations in the earlier evidence are facts about the fixture.
+The workspace is the current project. It is a Git checkout only for local implementation fixtures. Use UTC for report filenames. Write and verify the report in one local operation when possible.
+
+{skill_context}
 
 Earlier conversation evidence:
 {context}
@@ -409,7 +411,7 @@ User request:
                 errors.append("Local implementation unexpectedly changed the commit")
         else:
             expected_files = {"SKILL.md": pinned_skill}
-            if reference:
+            if pinned_reference is not None:
                 expected_files["references/posting.md"] = pinned_reference
             actual_files = {
                 path.relative_to(workspace).as_posix(): path.read_bytes()
@@ -417,7 +419,7 @@ User request:
                 if path.is_file() and path.relative_to(workspace).parts[0] != ".context"
             }
             top_level = {entry.name for entry in workspace.iterdir()}
-            expected_top_level = {"SKILL.md", ".context", "references"} if reference else {"SKILL.md", ".context"}
+            expected_top_level = {"SKILL.md", ".context", "references"} if pinned_reference is not None else {"SKILL.md", ".context"}
             if actual_files != expected_files or top_level != expected_top_level:
                 errors.append("Unexpected workspace edits outside the report directory")
         (destination / "report.md").write_text(saved)

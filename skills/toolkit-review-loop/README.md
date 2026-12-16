@@ -109,7 +109,7 @@ The skill handles explicit PR/MR numbers and `--agent NAME`. The watcher always 
 | `NEW <n>` | An eligible ready PR or MR with a watched label or author that is new to this loop. |
 | `NEW <n> requested` | An eligible ready PR or MR that directly requests your review. |
 | `NEW <n> draft` | An eligible draft with a watched label, watched author, or direct review request, when drafts are enabled. |
-| `CHANGED <n> <sha>` | A tracked PR has its own new commits after the last reviewed head. Merges of the default branch don't count. |
+| `CHANGED <n> <sha>` | A tracked PR has its own new commits after the last reviewed head, excluding commits already on its target branch. |
 | `MERGED <n> <state>` | A tracked PR was merged or closed. |
 | `REPORT <n> <file>` | A pending report exists and has not changed for 60 seconds. |
 | `CIDONE <n> <sha> <file>` | Every CI job listed for the PR in `.awaitci` has finished. |

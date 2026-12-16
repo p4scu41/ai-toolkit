@@ -9,18 +9,25 @@ Each review agent knows only its brief. The briefs work for any agent that has t
 - First review of a GitLab MR (eloquent-compatibility)
 - Focus bullets by kind of change
 
+## Verified evidence handoff
+
+Replace `<verified-evidence>` in each brief with the verified facts already available: forge, repository, PR/MR number, target ref and SHA, reviewed head SHA, and when each source was checked. Include the pinned diff or its path/link, CI status and jobs for that head, and coverage of review threads, review bodies, and general comments. Distinguish verified empty sources from missing sources. Include stable artifact links or paths plus the relevant facts when a full result is large. Omit unknown fields. Reuse matching evidence and fetch only gaps or stale data. If the head or target changed, refresh the affected evidence before reviewing.
+
 ## First review of a GitHub PR
 
 ```text
 Use the `toolkit-code-review` skill to review GitHub PR #<n> in <owner/repo> ("<title>"). Read-only review.
 
+Verified evidence: <verified-evidence>. Reuse matching evidence and fetch only missing or stale evidence.
+
 Rules:
 - Do NOT post anything to GitHub: no comments, no reviews, no approvals, no labels. Do not change Jira.
-- Keep the shared checkout read-only except for <report-path>. Use `gh pr view <n> -R <host/owner/repo>`, `gh pr diff <n> -R <host/owner/repo>`, and `git show origin/<head-branch>:<path>` after `git fetch origin <head-branch>`. Compare against `origin/<default-branch>`.
-- Read existing feedback from all three sources: reviewThreads, `gh api repos/<owner/repo>/pulls/<n>/reviews` bodies, and issue comments. Do not repeat points already raised unless they are still unfixed.
-- Check CI with `gh pr checks <n> -R <host/owner/repo>` before your verdict.
+- Keep the shared checkout read-only except for <report-path>. For missing evidence, use `gh pr view <n> -R <host/owner/repo>`, `gh pr diff <n> -R <host/owner/repo>`, or `git show` at the reviewed SHA. Use the forge-provided PR diff or compare the recorded head with the merge base of the PR's actual target ref and head.
+- Fill gaps in the feedback from these three sources: reviewThreads, `gh api repos/<owner/repo>/pulls/<n>/reviews` bodies, and issue comments. Do not repeat points already raised unless they are still unfixed.
+- Verify CI for the reviewed head. If missing or stale, use `gh pr checks <n> -R <host/owner/repo>`.
 - Check each invariant the PR description or a design record claims against every code path that could break it.
 - PRs with the watched labels (<labels>) are related: an issue in this PR may already be fixed, or planned, in another one. Before you raise a finding, check the other open and recently merged PRs with that label (`gh pr list -R <host/owner/repo> --label <label> --state all` for each label), their descriptions' "not fixed here" notes, and their Jira tickets. If another PR or ticket covers it, say so in the finding (`**Covered by:** #<pr> or <TICKET>`) and judge whether this PR still needs it before that one merges.
+- For a confirmed stack, identify the parent by matching its source branch to this change's target branch or verifying an explicit dependency. Read the parent's open threads and latest commits. Attribute parent-only findings to the parent and raise regressions introduced by this change here.
 - <focus bullets for this change>
 - (Aryeo only) The compat package is https://gitlab.zgtools.net/vendor-platform/php-archetype/eloquent-compatibility (check the version pinned in composer.lock); read it with `glab -R vendor-platform/php-archetype/eloquent-compatibility` if a claim depends on it.
 - Check the project's own conventions (in Aryeo, the "Project conventions" section of AGENTS.md): model queries and relationships over DB::table/raw SQL, events not bypassed, tenant-scoped policies, Form Requests read bound models with `$this->route('name')`, factories with ::new() and recycle(), class-based PHPUnit tests. Query through relationships, e.g. `$group->listing()->withTrashed()->value(...)` over `Listing::whereKey($fk)`.
@@ -35,33 +42,40 @@ Use the new <report-path> reserved by the loop for this round. Supply the releva
 ```text
 Use the `toolkit-code-review` skill to RE-REVIEW GitHub PR #<n> in <owner/repo> ("<title>"). Read-only. The goal is to validate that the earlier findings were fixed.
 
+Verified evidence: <verified-evidence>. Reuse matching evidence and fetch only missing or stale evidence.
+
 Rules:
 - Do NOT post anything to GitHub: no comments, no reviews, no approvals, no labels, no thread resolution. Do not change Jira.
-- Keep the shared checkout read-only except for <report-path>. Use `gh pr view -R <host/owner/repo>`, `gh pr diff -R <host/owner/repo>`, `git fetch origin <head-branch>` and `git show`.
-- The last posted review by `<authenticated-login>` is at commit <base-sha>. Earlier reports: <earlier-report-paths>. The PR's own new commits since then: <short-sha "subject" for each>. Any other new commits came from the default branch: ignore them as PR changes, but use it as the new base.
-- Collect every earlier finding from all three GitHub sources: reviewThreads (including resolved and outdated), `gh api repos/<owner/repo>/pulls/<n>/reviews` bodies (from every reviewer), and issue comments. Read the author's replies.
+- Keep the shared checkout read-only except for <report-path>. For missing evidence, use `gh pr view -R <host/owner/repo>`, `gh pr diff -R <host/owner/repo>`, or `git show` at the reviewed SHA.
+- The last posted review by `<authenticated-login>` is at commit <base-sha>. Earlier reports: <earlier-report-paths>. The PR's own new commits since then: <short-sha "subject" for each>. Exclude commits already reachable from the PR's actual target ref. Use the current PR diff to attribute findings.
+- Account for every earlier finding, filling gaps from these three GitHub sources: reviewThreads (including resolved and outdated), `gh api repos/<owner/repo>/pulls/<n>/reviews` bodies (from every reviewer), and issue comments. Read the author's replies.
 - For each earlier finding, verify the current code and give a status: Fixed, Partly fixed, Not fixed, Deferred (name the ticket or PR), or Disputed (judge whether the reply holds). Cite file:line evidence and check that each fix has a test that would fail without it. A test-only commit cannot fix a production-code finding.
 - PRs with the watched labels (<labels>) are related: an issue in this PR may already be fixed, or planned, in another one. Before you raise a finding, check the other open and recently merged PRs with that label (`gh pr list -R <host/owner/repo> --label <label> --state all` for each label), their descriptions' "not fixed here" notes, and their Jira tickets. If another PR or ticket covers it, say so in the finding (`**Covered by:** #<pr> or <TICKET>`) and judge whether this PR still needs it before that one merges.
+- For a confirmed stack, identify the parent by matching its source branch to this change's target branch or verifying an explicit dependency. Read the parent's open threads and latest commits. Attribute parent-only findings to the parent and raise regressions introduced by this change here.
 - Then review the new commits for new defects: <focus bullets for the new commits>. Check the "Project conventions" section of AGENTS.md.
-- Check CI with `gh pr checks <n> -R <host/owner/repo>` before your verdict.
+- Verify CI for the reviewed head. If missing or stale, use `gh pr checks <n> -R <host/owner/repo>`.
 
 Output: write the report once to <report-path>. Start with the verdict and CI status, then a table of earlier findings (severity label, status, evidence), then new findings ranked by severity, then missing tests. Every finding, earlier or new, that is not Fixed MUST carry its full severity label (for example `[P2 - High]`) and a `**Likelihood:**` field that starts with High, Medium, Low or Confirmed. Each new finding's Location must say inline (exact new-side line number) or body.
 ```
 
 ## First review of a GitLab MR (eloquent-compatibility)
 
-Start the agent with `working_dir` set to the local package clone. That clone's `origin` points at GitHub, not GitLab, so the agent clones from GitLab into its own folder.
+Start the agent with `working_dir` set to the local package clone. That clone's `origin` points at GitHub. Use GitLab for missing MR evidence.
 
 ```text
 Use the `toolkit-code-review` skill to review GitLab MR !<n> in https://gitlab.zgtools.net/vendor-platform/php-archetype/eloquent-compatibility ("<title>"). Read-only review.
 
+Verified evidence: <verified-evidence>. Reuse matching evidence and fetch only missing or stale evidence.
+
 Rules:
 - Use `glab` with `-R vendor-platform/php-archetype/eloquent-compatibility` (host gitlab.zgtools.net). The local clone's `origin` points at GitHub, not GitLab: do not use it for the MR.
 - Do NOT post anything to GitLab: no notes, no threads, no approvals, no label or status changes.
-- Keep the shared local clone read-only except for <report-path>. Clone the GitLab repo into your own folder (`git clone git@gitlab.zgtools.net:vendor-platform/php-archetype/eloquent-compatibility.git <scratch>/ec-mr<n>`) and check out the MR source branch there. Report exactly what you ran.
+- Keep the shared local clone read-only except for <report-path>. If a code question needs a checkout, clone the selected GitLab repo into a scratch directory and inspect the reviewed SHA. Report what you ran.
 - Read the package's AGENTS.md, and the parts of docs/specification and docs/decisions that the MR touches or relies on.
-- Read existing feedback: `glab mr view <n> -R ... --comments` and the discussions API (`glab api projects/vendor-platform%2Fphp-archetype%2Feloquent-compatibility/merge_requests/<n>/discussions`), including resolved threads.
-- Check the MR pipeline before your verdict.
+- Fill missing feedback with `glab mr view <n> -R ... --comments` and the discussions API (`glab api projects/vendor-platform%2Fphp-archetype%2Feloquent-compatibility/merge_requests/<n>/discussions`), including resolved threads.
+- Use the forge-provided MR diff or compare its recorded head against the merge base of its actual target ref and head.
+- For a confirmed stack, identify the parent by matching its source branch to this change's target branch or verifying an explicit dependency. Read the parent's open threads and latest commits. Attribute parent-only findings to the parent and raise regressions introduced by this change here.
+- Verify the MR pipeline for the reviewed head, reading it only if missing or stale.
 - <focus bullets: SQL correctness, the index each read needs, every statement's locks, the Aryeo maps that use the changed API (read-only, in the Aryeo checkout), and any overlap with other open MRs>
 - Check each invariant the MR description or a design record claims against every code path that could break it. Check the tests would fail without the change.
 

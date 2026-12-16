@@ -254,6 +254,13 @@ For each selected skill:
 
 Never assume that a skill completed successfully merely because it was invoked.
 
+When a skill runs as a background worker, such as a Solo agent or a background process:
+
+- Reserve a fresh final report path for each worker. Have it write to a temporary file beside that path and rename it atomically after the work and validation finish.
+- In the same turn, arm a completion watch for the published final report and the worker's exit status when available. Treat a failed exit, an exit without a final report, or a timeout as incomplete work. Preserve any partial report and logs for diagnosis.
+- Read and validate the published report before closing a completed worker or passing its output downstream.
+- Give a worker in its own worktree free host ports, and never reuse the main checkout's ports. When you close it, delete what was made for it: containers, volumes, networks, test databases, copied environment files, and the worktree once its PR/MR no longer needs it.
+
 If a skill is unavailable:
 
 - Determine whether another available capability can safely perform the required work.

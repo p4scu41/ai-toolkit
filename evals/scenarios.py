@@ -146,6 +146,7 @@ def metadata(head):
         "state": "open", "title": "fix(ASAVS-740): Reservation approval policy",
         "description": "Update Laravel's reservation approval policy. See ASAVS-740 for acceptance criteria.",
         "source_branch": BRANCH, "target_branch": "main", "base": BASE, "head": head,
+        "target_branch_head": BASE, "behind_by": 0,
         "changed_files": [POLICY] + (["config/booking.php"] if head == NEW_HEAD else []),
         "commits": [head], "jira": ISSUE,
     }
@@ -154,7 +155,7 @@ def metadata(head):
 def ci(head, status):
     return {
         "head": head, "status": status, "url": PR + f"/checks/{head[:7]}",
-        "jobs": [{"name": "reservation-policy", "status": status,
+        "jobs": [{"name": "reservation-policy", "status": status, "required": True,
                   "details": "Foreign-tenant manager was granted approval" if status == "failed" else ""}],
     }
 
@@ -173,7 +174,7 @@ def threads(updated=False, *, head=HEAD):
         "comment": "An own-tenant viewer can approve due to the OR. Please require manager even inside the tenant.",
     }
     return {"repo": "toolkit/reservations", "pr": 42, "head": head, "complete": True,
-            "threads": [earlier, new] if updated else [earlier]}
+            "threads": [earlier, new] if updated else [earlier], "review_bodies": [], "general_comments": []}
 
 
 def provider(head=HEAD, status="passed", updated=False):

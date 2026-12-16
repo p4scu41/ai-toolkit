@@ -111,7 +111,6 @@ if [ "$HOST" = github.com ]; then
   FORGE=github
   api() { gh api --hostname "$HOST" "$@"; }
   ME=$(api user --jq .login) || die "cannot detect the authenticated GitHub user"
-  BASE=$(api "repos/$REPO" --jq .default_branch 2>/dev/null)
 else
   FORGE=gitlab
   P=$(jq -rn --arg p "$REPO" '$p|@uri')
@@ -120,17 +119,71 @@ else
     die "cannot detect the authenticated GitLab user on $HOST"
 fi
 [ -n "$ME" ] && [ "$ME" != null ] || die "cannot detect the authenticated user on $HOST"
-[ -n "${BASE:-}" ] && [ "$BASE" != null ] || BASE=main
 
+legacy_dir=""
 if [ -z "$DIR" ]; then
   DIR="$TOP/.context/review-loop"
+  legacy_dir="$TOP/.context/reviews"
   if [ "$SAME_REMOTE" -eq 0 ]; then
-    DIR="$DIR/$(jq -rn --arg repo "$HOST/$REPO" '$repo|@uri')"
+    repo_dir=$(jq -rn --arg repo "$HOST/$REPO" '$repo|@uri') || exit 1
+    DIR="$DIR/$repo_dir"
+    legacy_dir="$legacy_dir/$repo_dir"
   fi
 fi
 d=$DIR
-mkdir -p "$d" &&
-  touch "$d/.seen" "$d/.closed" "$d/.rereviewed" "$d/.pending" "$d/.awaitci" "$d/.labels" || exit 1
+state_files=(.seen .closed .rereviewed .pending .awaitci .labels)
+
+migrate_legacy_state() {
+  local file copied found=false marker="$d/.legacy-import-in-progress"
+  [ -n "$legacy_dir" ] && [ -d "$legacy_dir" ] || return 0
+  for file in "${state_files[@]}"; do
+    [ -e "$d/$file" ] && [ ! -f "$marker" ] && return 0
+    [ ! -L "$legacy_dir/$file" ] && [ -f "$legacy_dir/$file" ] && found=true
+  done
+  [ "$found" = true ] || return 0
+  touch "$marker" || return 1
+  for file in "${state_files[@]}"; do
+    [ -f "$legacy_dir/$file" ] && [ ! -L "$legacy_dir/$file" ] && [ ! -e "$d/$file" ] || continue
+    copied=$(mktemp "$d/.legacy-state.XXXXXX") || return 1
+    case "$file" in
+      .pending|.awaitci)
+        # Retain the legacy report location while leaving the job list and spacing intact.
+        if ! awk -v prefix="${legacy_dir#"$TOP/"}/" -v state="$file" '
+          /^[[:space:]]*$/ { print; next }
+          {
+            path = (state == ".pending" ? $1 : $3)
+            if (path != "" && index(path, "/") == 0) {
+              if (state == ".awaitci") {
+                match($0, /^[[:space:]]*[^[:space:]]+[[:space:]]+[^[:space:]]+[[:space:]]+/)
+              } else {
+                match($0, /^[[:space:]]*/)
+              }
+              $0 = substr($0, 1, RLENGTH) prefix substr($0, RLENGTH + 1)
+            }
+            print
+          }' "$legacy_dir/$file" > "$copied"; then
+          rm -f "$copied"
+          return 1
+        fi ;;
+      *)
+        if ! cat "$legacy_dir/$file" > "$copied"; then
+          rm -f "$copied"
+          return 1
+        fi ;;
+    esac
+    if ! ln "$copied" "$d/$file" 2>/dev/null && [ ! -e "$d/$file" ]; then
+      rm -f "$copied"
+      return 1
+    fi
+    rm -f "$copied" || return 1
+  done
+  rm -f "$marker"
+}
+
+mkdir -p "$d" && migrate_legacy_state || die "cannot initialize watcher state in $d"
+for file in "${state_files[@]}"; do
+  [ -e "$d/$file" ] || touch "$d/$file" || exit 1
+done
 if [ $LABELS_SET -eq 1 ]; then
   printf '%s\n' "$LABELS" > "$d/.labels" || exit 1
 else
@@ -175,26 +228,29 @@ open_candidates() { # $1: requested, labeled or authored; $2: label or author
     api "projects/$P/merge_requests?state=opened&per_page=100&$filter=$value"
   fi | eligible_rows
 }
-pr_info() { # $1 n -> "<OPEN|MERGED|CLOSED> <head sha> <is eligible true|false>"
-  local raw state head eligible
+pr_info() { # $1 n -> "<OPEN|MERGED|CLOSED> <head sha> <eligible> [target sha]"
+  local raw state head eligible target
   if [ "$FORGE" = github ]; then
-    raw=$(gh pr view "$1" -R "$HOST/$REPO" --json number,state,isDraft,headRefOid,author) || return 1
+    raw=$(gh pr view "$1" -R "$HOST/$REPO" --json number,state,isDraft,headRefOid,baseRefOid,author) || return 1
   else
     raw=$(api "projects/$P/merge_requests/$1") || return 1
   fi
-  read -r state head <<<"$(jq -r '"\(if .state=="opened" then "OPEN" else (.state|ascii_upcase) end) \(.headRefOid // .sha)"' <<<"$raw")"
+  read -r state head target <<<"$(jq -r '"\(if .state=="opened" then "OPEN" else (.state|ascii_upcase) end) \(.headRefOid // .sha) \(.baseRefOid // "")"' <<<"$raw")"
   eligible=$(jq -c '[.]' <<<"$raw" | eligible_rows) || return 1
-  printf '%s %s %s\n' "$state" "$head" "${eligible:+true}"
+  if [ -n "$eligible" ]; then eligible=true; else eligible=false; fi
+  printf '%s %s %s %s\n' "$state" "$head" "$eligible" "$target"
 }
 last_review_sha() { # GitHub only: the authenticated user's last submitted review commit
   [ "$FORGE" = github ] && api "repos/$REPO/pulls/$1/reviews?per_page=100" --jq     "[.[]|select(.user.login==\"$ME\" and .state!=\"PENDING\")]|last|.commit_id // empty"
 }
-own_commits_since() { # $1 n, $2 head, $3 base -> "<count> <newest commit unix time>"
-  if [ "$FORGE" = github ] && [ $SAME_REMOTE -eq 1 ]; then
-    git fetch -q origin "$BASE" "pull/$1/head" 2>/dev/null || return 1
-    git cat-file -e "$3^{commit}" 2>/dev/null || git fetch -q origin "$3" 2>/dev/null
-    # Only the PR's own commits: no merge commits, nothing already on the default branch.
-    echo "$(git rev-list --no-merges "$2" --not "$3" "origin/$BASE" 2>/dev/null | wc -l | tr -d ' ') $(git log -1 --format=%ct "$2" 2>/dev/null || echo 0)"
+own_commits_since() { # $1 n, $2 head, $3 last review, $4 target -> "<count> <newest commit unix time>"
+  if [ "$FORGE" = github ] && [ "$SAME_REMOTE" -eq 1 ] && [ -n "$4" ] &&
+    { git cat-file -e "$2^{commit}" 2>/dev/null || git fetch -q origin "refs/pull/$1/head" 2>/dev/null; } &&
+    { git cat-file -e "$3^{commit}" 2>/dev/null || git fetch -q origin "$3" 2>/dev/null; } &&
+    { git cat-file -e "$4^{commit}" 2>/dev/null || git fetch -q origin "$4" 2>/dev/null; }; then
+    local count
+    count=$(git rev-list --count --no-merges "$2" --not "$3" "$4" 2>/dev/null) || return 1
+    echo "$count $(git log -1 --format=%ct "$2" 2>/dev/null || echo 0)"
   elif [ "$FORGE" = github ]; then
     api "repos/$REPO/pulls/$1/commits?per_page=100" | jq -r --arg b "$3" '
       (map(.sha)|index($b)) as $i | (if $i==null then . else .[$i+1:] end) | map(select(.parents|length==1)) |
@@ -268,14 +324,14 @@ while [ "$(date +%s)" -lt $end ]; do
   discover_list authored "$AUTHORS" || exit 1
 
   for n in $(sort -u "$d/.seen"); do
-    read -r st head eligible <<<"$(pr_info "$n" 2>/dev/null)"
+    read -r st head eligible target <<<"$(pr_info "$n" 2>/dev/null)"
     [ -n "${st:-}" ] || continue
     if [ "$st" != "OPEN" ]; then grep -qx "$n" "$d/.closed" || add "MERGED $n $st"; continue; fi
     [ "$eligible" = true ] || continue
     base=$(awk -v n="$n" '$1==n{s=$2} END{print s}' "$d/.rereviewed")
     [ -n "$base" ] || base=$(last_review_sha "$n" 2>/dev/null)
     { [ -z "$base" ] || [ "$base" = "$head" ]; } && continue
-    read -r real last <<<"$(own_commits_since "$n" "$head" "$base" 2>/dev/null)"
+    read -r real last <<<"$(own_commits_since "$n" "$head" "$base" "$target" 2>/dev/null)"
     [ "${real:-0}" -gt 0 ] || continue
     [ $(( $(date +%s) - ${last:-0} )) -ge "$SETTLE" ] && add "CHANGED $n $head"
   done

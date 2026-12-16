@@ -43,12 +43,13 @@ Resolve identity on the target host with `gh api --hostname github.com user --jq
 ## 1. Start a review
 
 1. Read current metadata from the selected repository and check eligibility before requesting the file list or spawning an agent. Report why an explicitly named change was skipped.
-   - GitHub: `gh pr view <n> -R <host/owner/repo> --json title,state,headRefName,headRefOid,isDraft,author`. Read `files` for an eligible PR.
+   - GitHub: `gh pr view <n> -R <host/owner/repo> --json title,state,headRefName,headRefOid,baseRefName,baseRefOid,isDraft,author`. Read `files` for an eligible PR.
    - GitLab: `glab api --hostname <host> projects/<encoded-project>/merge_requests/<n>`. Check `state`, `draft` or `work_in_progress`, and `author.username`. Read `.../changes` for an eligible MR.
    Use the file list to pick focus bullets.
 2. Choose the report path in `.context/code-review/` using the naming rules below before starting each agent. Insert its absolute path into the applicable brief from `references/briefs.md`. Consult earlier reports for the same PR or MR number when preparing a re-review, including legacy reports already saved in the watcher state directory.
+   Include the verified evidence already in context using the handoff in that reference. Pass links or paths for large artifacts and let the worker retrieve missing evidence once.
 3. Find the review agent's `agent_tool_id` with Solo `list_agent_tools` (the entry whose name matches the chosen agent). Call `spawn_agent` with that id and the brief, and name the agent `review-<n>`, or `review-<n>-r<k>` for a re-review. Start independent reviews in the same turn.
-4. Record the state:
+4. Before recording state for a default-directory run, let the watcher import any legacy state. If dispatching explicit numbers before the first poll and only the legacy state exists, initialize with `--hours 0` and the same repository and directory options. Then record the state:
    - add `<n>` to `.seen`
    - add `<report> <n>` to `.pending`, where `<report>` is the project-relative `.context/code-review/...md` path. Use the same path when recording `.awaitci`.
    - add `<n> <head-sha>` to `.rereviewed`, so the watcher knows which head was reviewed and the same push doesn't trigger twice. GitLab has no review commit to fall back on, so never skip this there.
@@ -70,13 +71,13 @@ The watcher exits with one line per event. Handle each line, update the state fi
 | Event | What to do |
 |---|---|
 | `NEW <n> [requested\|draft]` | Start a first review (step 1). The optional suffix identifies a direct review request or a draft enabled by `--include-draft`. |
-| `CHANGED <n> <sha>` | List the PR's own new commits (GitHub: `git log --no-merges <sha> --not <base> origin/<default-branch>` when origin is the target, otherwise use the target PR’s commits API; GitLab: the MR's `commits` API). Close the PR's old agent and start a re-review. Name the commits in the brief. |
+| `CHANGED <n> <sha>` | List the change's own new commits. For GitHub, exclude the last reviewed SHA and the PR's actual target SHA, or use the PR commits API. For GitLab, use the MR commits API. Close the old agent and start a re-review. Name the commits in the brief. |
 | `MERGED <n> <state>` | Close every `review-<n>*` agent and add `<n>` to `.closed`. Drop it from `.pending` and `.awaitci`. Post nothing. |
 | `REPORT <n> <file>` | Read the report and apply the posting rule (step 3). Resolve `.context/...` paths from the project root and legacy basenames from the watcher state directory. Remove the line from `.pending`. |
 | `CIDONE <n> <sha> <file>` | The PR's own test jobs finished at `<sha>`. Approve if they passed, or tell the user (step 3). |
 | `WATCH TIMEOUT` | Re-arm. |
 
-The watcher counts only the PR's own commits. When a branch takes the default branch, it brings dozens of commits that are already there, and those don't count. It also waits until the newest commit is `--settle` old (5 minutes), so a quick series of pushes usually gets one re-review. CIDONE waits only for the jobs named in the `.awaitci` line, the ones that hold the PR's own tests.
+The watcher excludes commits already reachable from the change's target branch. It also waits until the newest commit is `--settle` old (5 minutes), so a quick series of pushes usually gets one re-review. CIDONE waits only for the jobs named in the `.awaitci` line, the ones that hold the PR's own tests.
 
 ## 3. Post the result
 

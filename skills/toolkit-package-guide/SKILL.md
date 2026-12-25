@@ -5,13 +5,19 @@ description: Create a package adoption guide
 
 # Package adoption guide
 
-Write a complete, practical Markdown guide enabling developers unfamiliar with the package to integrate it into their projects from scratch without consulting source code or seeking help.
+Create comprehensive, self-contained Markdown documentation that enables developers unfamiliar with this package to integrate and use it from scratch without reading the source code or seeking help.
 
-**Requirements:**
-- Organize content with clear headings and concise explanations for easy scanning.
-- Prefer practical code examples over prose.
-- Cover all steps and details needed for a working integration.
-- Explain non-obvious options and decisions, including why they matter and when to use them.
-- Ensure examples are adaptable, not just copy-paste instructions.
+**Research and accuracy**
+- Inspect the source code, configuration, tests, examples, and existing documentation.
+- Treat the implementation as the source of truth. Never invent unsupported features, APIs, defaults, or behavior.
+- Verify documented commands, configuration options, method signatures, and code examples.
 
-**Output:** Create a single Markdown file containing the complete documentation.
+**Content and structure**
+- Cover prerequisites, compatibility, installation, configuration, core features, practical use cases, customization, and troubleshooting where applicable.
+- Explain non-obvious options, decisions, and their rationale so developers can adapt examples rather than blindly copy them.
+- Use a logical progression, clear headings, concise explanations, and realistic, complete code examples.
+- Focus on package consumers; exclude irrelevant internal implementation and maintenance details.
+
+**Output and validation**
+- Create a single Markdown file containing all documentation.
+- Review it for completeness, technical accuracy, consistency, and working examples.
